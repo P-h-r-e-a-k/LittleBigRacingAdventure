@@ -1,5 +1,7 @@
 #!/usr/bin/env python
-"""Pack the voiced new lines for the game: out\\voices.zip, which the setup puts in the install's VOICES\\ folder.
+"""Pack the voiced new lines for the game: out\\voices\\voices-<EN|FR|DE|SP|IT|PO>.zip, one a language, and out\\voices\\voices.json
+(each pack's size and SHA-256, built into the setup). The packs are released beside the setup, which downloads the languages the
+player chose and puts them in the install's VOICES\\ folder.
 
   pack_voices.py <fresh export>     (run with D:\\Chatterbox\\venv\\Scripts\\python.exe: soundfile, numpy)
 
@@ -26,6 +28,7 @@ loses it (VoiceClips.Install). A per-line recording (_PerLine, no sample.wav) is
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import sys
@@ -40,7 +43,8 @@ NEWLINES = ROOT / "NewLines"
 RETAIL = ROOT / "RetailLines"
 UNVOICED = ("Spanish", "Italian", "Portuguese")
 CACHE = ROOT / "out" / "voice_cache"
-ZIP = ROOT / "out" / "voices.zip"
+OUT = ROOT / "out" / "voices"                   # voices-<EN|FR|DE|SP|IT|PO>.zip and voices.json
+ZIP = ROOT / "out" / "voices.zip"               # (the single pack the setup carried until 2026-12-07: removed when packing)
 LANGS = {"English": "EN_", "French": "FR_", "German": "DE_", "Spanish": "SP_", "Italian": "IT_", "Portuguese": "PO_"}
 QUALITY = 1.0          # libsndfile's Vorbis compression level: 1.0 = quality 0, ~33 kbps at 22050 Hz mono -- speech is clear
 EDGE_DB = -45.0        # quieter than this at the ends is trimmed ...
@@ -198,19 +202,42 @@ def main():
                 packed[f"{LANGS[lang]}{vox_code(retail_file[bank])}/r{ident}-{key(words(txt))}.ogg"] = ogg
                 retail_packed += 1
 
-    ZIP.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ZIP.with_suffix(".part")
-    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
-        for name in sorted(packed):
-            z.write(packed[name], name)
-    tmp.replace(ZIP)
+    # one pack a language (2026-12-07, the user: "select one or more languages to install ... package these separately so a user only has
+    # to download the language(s) they're interested in"): out\voices\voices-<EN..PO>.zip, released beside the setup, which downloads the
+    # ones the player chose (LBRA's Installer\VoicePacks.cs) and checks each against voices.json -- its size and SHA-256, built into the
+    # setup. Every entry dated 1980-01-01: a language whose clips are the same makes the same bytes, so an update doesn't download it again.
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("voices-*.zip"):
+        old.unlink()
+    manifest = {}
+    for lang, prefix in LANGS.items():
+        code = prefix[:2]
+        names = sorted(n for n in packed if n.startswith(prefix))
+        if not names:
+            continue
+        pack = OUT / f"voices-{code}.zip"
+        tmp = pack.with_suffix(".part")
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
+            for name in names:
+                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                info.external_attr = 0o644 << 16
+                z.writestr(info, packed[name].read_bytes())
+        tmp.replace(pack)
+        data = pack.read_bytes()
+        manifest[code] = {"language": lang, "file": pack.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                          "clips": len(names)}
+    (OUT / "voices.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    if ZIP.exists():
+        ZIP.unlink()                                    # (the one pack of before: the setup doesn't carry the voices any more)
     keep = set(cached.values())
     stale = [o for o in CACHE.rglob("*.ogg") if o not in keep]
     for o in stale:
         o.unlink()
-    size = ZIP.stat().st_size / 1e6
-    print(f"{ZIP}: {len(packed)} clips, {retail_packed} of them retail lines ({encoded} encoded now, {len(stale)} cached clips no recording makes cleared), {size:.0f} MB; "
+    size = sum(m["bytes"] for m in manifest.values()) / 1e6
+    print(f"{OUT}: {len(packed)} clips, {retail_packed} of them retail lines ({encoded} encoded now, {len(stale)} cached clips no recording makes cleared), {size:.0f} MB; "
           f"{len(silent)} lines with no recording yet")
+    for code, m in manifest.items():
+        print(f"  {m['file']}: {m['clips']} clips, {m['bytes'] / 1e6:.1f} MB")
     by_lang = {}
     for s in silent:
         by_lang[s.split("/")[0]] = by_lang.get(s.split("/")[0], 0) + 1

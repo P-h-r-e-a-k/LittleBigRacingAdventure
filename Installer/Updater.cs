@@ -65,6 +65,8 @@ internal static class Updater
         public Source? Source { get; set; }             // the site's setup the game was installed from (none: not known -- a setup run by hand)
         public Source? Pending { get; set; }            // downloaded to Update\LBRA-Setup.new.exe, not installed yet ("Later")
         public Source? Rejected { get; set; }           // downloaded and refused (not an LBRA setup, older): not downloaded again
+        public string[]? Languages { get; set; }        // the languages whose voices the player chose (VoicePacks codes: EN FR DE SP IT PO)
+        public string? GameLanguage { get; set; }       // the one the game starts in
     }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -121,7 +123,8 @@ internal static class Updater
     // An install done (the window's, --install's, --update's): this setup copied into Update\ (the game's updater from now on), what it
     // was installed from in install.json -- the folders, the time, the site's file it came from when known (an update's) -- the mode
     // kept from before. The desktop's shortcut moved from the old exe's name to LBRA.exe.
-    public static void Record(string installDir, string lba1, string lba2, Source? source, Action<string> log, string? music = null, string? menuMusic = null)
+    public static void Record(string installDir, string lba1, string lba2, Source? source, Action<string> log, string? music = null, string? menuMusic = null,
+                              string[]? languages = null, string? gameLanguage = null)
     {
         var dir = Path.Combine(installDir, Folder);
         Directory.CreateDirectory(dir);
@@ -147,6 +150,7 @@ internal static class Updater
             Lba1 = Path.GetFullPath(lba1), Lba2 = Path.GetFullPath(lba2), InstalledUtc = DateTime.UtcNow, Version = OwnVersion.ToString(),
             Updates = before?.Updates ?? "auto", Source = source, Music = music is null ? null : Path.GetFullPath(music),
             MenuMusic = menuMusic is null ? null : Path.GetFullPath(menuMusic),
+            Languages = languages ?? before?.Languages, GameLanguage = gameLanguage ?? before?.GameLanguage,
         };
         Save(installDir, info);
         log($"updates: {Path.Combine(dir, InfoFile)} written (source: {source?.ToString() ?? "not known"})");

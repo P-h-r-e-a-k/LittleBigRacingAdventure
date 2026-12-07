@@ -122,9 +122,11 @@
     <EmbeddedResource Include="..\Game\ENCOUNTER\FR\*" LogicalName="game/ENCOUNTER/FR/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Game\ENCOUNTER\NO\*" LogicalName="game/ENCOUNTER/NO/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Game\ENCOUNTER\files\*" LogicalName="game/ENCOUNTER/files/%(Filename)%(Extension)" />
-    <!-- the new lines' voices (Chatterbox, from each character's retail voice), packed by build.ps1 (tools\pack_voices.py): the setup puts
-         them in the game's VOICES\ (GameInstall), where the engine plays a text's clip (MESSAGE.CPP SpeakClip) -->
-    <EmbeddedResource Include="..\out\voices.zip" LogicalName="voices.zip" Condition="Exists('..\out\voices.zip')" />
+    <!-- the voices (Chatterbox, from each character's retail voice), packed by build.ps1 (tools\pack_voices.py) one pack a language,
+         voices-<EN..PO>.zip, released beside the setup, not in it (2026-12-07): the setup downloads the languages the player chose and
+         checks each against this list of their sizes and SHA-256s (VoicePacks), then puts them in the game's VOICES\ (GameInstall), where
+         the engine plays a text's clip (MESSAGE.CPP SpeakClip) -->
+    <EmbeddedResource Include="..\out\voices\voices.json" LogicalName="voices.json" Condition="Exists('..\out\voices\voices.json')" />
     <Resource Include="lbra.ico" />
   </ItemGroup>
 

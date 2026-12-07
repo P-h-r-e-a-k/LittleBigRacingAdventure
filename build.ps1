@@ -1,7 +1,8 @@
 # Builds the Little Big Racing Adventure installer: out\LBRA-Setup.exe, one self-contained file (no .NET needed to run it).
 #   1. LBA Assembler's engine (lba2cc.exe, statically linked), from the LBA Assembler repo beside this one -- the installer carries it in;
 #   2. the game's pictures, if they aren't drawn yet (tools\make_art.ps1);
-#   3. the new lines' voices, packed into out\voices.zip (tools\pack_voices.py) when -VoiceLines is given, else the one there as it is;
+#   3. the voices, packed one pack a language into out\voices\voices-<EN..PO>.zip with their list, out\voices\voices.json (tools\pack_voices.py),
+#      when -VoiceLines is given, else the ones there as they are -- the setup carries only the list, the packs are released beside it;
 #   4. the installer, published as a single file, its version the build's date and time (yyyy.M.d.HHmm): an installed game's updater
 #      takes a setup from the site only if it is no older than itself (Installer\Updater.cs).
 # Windows PowerShell 5.1 or later; MSYS2's UCRT64 toolchain for the engine (C:\msys64), the .NET 10 SDK.
@@ -30,13 +31,15 @@ if (-not (Test-Path (Join-Path $root 'Game\menu.png')) -or -not (Test-Path (Join
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\make_art.ps1')
 }
 
-$voicesZip = Join-Path $root 'out\voices.zip'
+$voicesList = Join-Path $root 'out\voices\voices.json'
 if ($VoiceLines) {
     & 'D:\Chatterbox\venv\Scripts\python.exe' (Join-Path $root 'tools\pack_voices.py') $VoiceLines
     if ($LASTEXITCODE -ne 0) { throw 'The voices did not pack.' }
-} elseif (Test-Path $voicesZip) {
-    "Voices: {0} as it is, packed {1} (-VoiceLines <export> packs them again)" -f $voicesZip, (Get-Item $voicesZip).LastWriteTime
-} else { 'No voices (out\voices.zip): the new lines are shown, not spoken' }
+} elseif (Test-Path $voicesList) {
+    "Voices: out\voices\ as it is, packed {0} (-VoiceLines <export> packs them again)" -f (Get-Item $voicesList).LastWriteTime
+} else { 'No voices (out\voices\voices.json): the new lines are shown, not spoken' }
+# (the packs go beside the setup on the release, the setup downloads the languages the player chooses: release out\voices\voices-*.zip
+# with out\LBRA-Setup.exe -- a setup run from out\ takes them from out\voices\ itself)
 
 $out = if ($Out) { $Out } else { Join-Path $root 'out' }
 if (-not $Version) { $Version = (Get-Date).ToString('yyyy.M.d.HHmm') }

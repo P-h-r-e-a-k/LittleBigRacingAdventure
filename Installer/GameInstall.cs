@@ -225,9 +225,17 @@ internal static class GameInstall
     // `source`: the site's file this setup is (an update's download), for install.json
     // `music`: a folder the player chose for LBA1's music when none was found (the setup window asks: MusicFolderFor), kept for updates;
     // `music2` the same for LBA2's menu music (MenuMusicFolderFor)
+    // `languages`: the languages whose voices are got (VoicePacks), `gameLanguage` the one the game starts in -- null: as installed before
+    // (install.json, else the players' settings), else Windows' own language
     public static void Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
-                           string? music = null, string? music2 = null)
+                           string? music = null, string? music2 = null, IReadOnlyList<string>? languages = null, string? gameLanguage = null)
     {
+        var before = Updater.Load(target);
+        var chosen = VoicePacks.Normalise(languages ?? before?.Languages ?? VoicePacks.FromSettings(target) ?? new[] { VoicePacks.Default() });
+        if (chosen.Length == 0) chosen = new[] { VoicePacks.Default() };
+        var playIn = VoicePacks.Find(gameLanguage ?? before?.GameLanguage)?.Code is { } g && chosen.Contains(g) ? g
+            : chosen.Contains(VoicePacks.Default()) ? VoicePacks.Default() : chosen[0];
+        log($"languages: {string.Join(", ", chosen.Select(c => VoicePacks.Find(c)!.English))}; the game in {VoicePacks.Find(playIn)!.English}");
         if (!IsLba1Folder(lba1)) throw new InvalidDataException($"{lba1} isn't an LBA1 game folder (it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR).");
         if (!IsLba2Folder(lba2)) throw new InvalidDataException($"{lba2} isn't an LBA2 game folder (it needs RESS.HQR, SCENE.HQR and BODY.HQR).");
         Directory.CreateDirectory(target);
@@ -282,6 +290,8 @@ internal static class GameInstall
         var lba1Files = Directory.GetFiles(lba1, "*.HQR");
         foreach (var path in lba1Files) CopyPlain(path, Path.Combine(lba1Target, Path.GetFileName(path)));
         log($"LBA1: {lba1Files.Length} files copied");
+        // (the voices of the languages chosen: got now, before the long build, so a slow download shows early -- put in at step 4)
+        var packs = VoicePacks.Fetch(target, chosen, (f, what) => progress(0.46 + 0.04 * f, what), log);
 
         // ---- 3. the race tracks
         progress(0.5, "Building the race tracks");
@@ -539,7 +549,8 @@ internal static class GameInstall
             using var f = File.Create(to);
             s.CopyTo(f);
         }
-        var voices = InstallVoices(target, retailText, log);
+        var voices = InstallVoices(target, retailText, packs, log);
+        VoicePacks.WriteGameLanguage(target, playIn, log);
         File.WriteAllText(Path.Combine(target, "portable.txt"), $"{Title} keeps its saves and settings in this folder.\n");
         // (the race track build's own keepsakes -- the files as they were before it, its .bak copies -- of no use to the game: a reinstall
         // copies LBA2's files in afresh)
@@ -549,7 +560,7 @@ internal static class GameInstall
         // ---- 5. the updater
         progress(0.99, "Setting up the updates");
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
-                       music2 is not null && HasMenuMusic(music2) ? music2 : null);
+                       music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn);
         progress(1, "Installed");
     }
 
@@ -1010,19 +1021,23 @@ internal static class GameInstall
 
     private static bool Same(string a, string b) => string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    // The new lines' voices: voices.zip (build.ps1, tools\pack_voices.py) holds each clip under the hash of its words; the built game's
-    // own texts pick theirs and it goes in as <game>\VOICES\<EN|FR|DE|SP|IT|PO>_<file>_<text id>.ogg, the clip the engine plays for a text
-    // (MESSAGE.CPP SpeakClip) -- LBA Assembler's VoiceClips, which says why by the words: this build's ids (its tracks, the player's
-    // shared ones) are its own.
-    private static int InstallVoices(string target, byte[] retailText, Action<string> log)
+    // The voices: the chosen languages' packs (VoicePacks; build.ps1, tools\pack_voices.py) hold each clip under the hash of its words;
+    // the built game's own texts pick theirs and it goes in as <game>\VOICES\<EN|FR|DE|SP|IT|PO>_<file>_<text id>.ogg, the clip the engine
+    // plays for a text (MESSAGE.CPP SpeakClip) -- LBA Assembler's VoiceClips, which says why by the words: this build's ids (its tracks,
+    // the player's shared ones) are its own. No packs: VOICES\ emptied, the retail game's own voices only.
+    private static int InstallVoices(string target, byte[] retailText, IReadOnlyList<string> packs, Action<string> log)
     {
-        using var zipStream = typeof(GameInstall).Assembly.GetManifestResourceStream("voices.zip");
-        if (zipStream is null) { log("voices: none in this setup, the new lines are shown, not spoken"); return 0; }
-        try { return VoiceClips.Install(target, retailText, zipStream, log); }
+        var streams = new List<Stream>();
+        try
+        {
+            foreach (var p in packs) streams.Add(File.OpenRead(p));
+            return VoiceClips.Install(target, retailText, streams, log);
+        }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             log($"voices: WARNING: left out: {e.Message}");
             return 0;
         }
+        finally { foreach (var s in streams) s.Dispose(); }
     }
 }
