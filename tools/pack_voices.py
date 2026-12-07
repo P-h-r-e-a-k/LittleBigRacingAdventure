@@ -16,6 +16,12 @@ SHA-1 of the .wav's bytes -- never under its name: voices_sync.py --tidy renames
 under a name said the line that had the name before (Zoe's "Twinsen, I am sick of all this rain!" said "Twinsen! Twinsen, wake up!").
 Clips no recording makes any more are cleared out of the cache. A line with no recording yet is counted, not packed: the game shows it,
 silent, as before.
+
+RetailLines (2026-12-07; LBA Assembler's `newlines --retail`): the retail game's own lines in Spanish, Italian and Portuguese, which LBA2
+was never voiced in, each in its speaker's French actor's voice. Every one with a .wav goes in as
+    <SP|IT|PO>_<GAM|000..012>/r<retail id>-<key>.ogg
+by id, since the same words are said by different people in one file ("Hola"), and by words, so a line the mod has changed since
+loses it (VoiceClips.Install). A per-line recording (_PerLine, no sample.wav) is levelled to its own retail recording (.ref.wav).
 """
 
 import argparse
@@ -31,6 +37,8 @@ import soundfile as sf
 
 ROOT = Path(__file__).resolve().parent.parent
 NEWLINES = ROOT / "NewLines"
+RETAIL = ROOT / "RetailLines"
+UNVOICED = ("Spanish", "Italian", "Portuguese")
 CACHE = ROOT / "out" / "voice_cache"
 ZIP = ROOT / "out" / "voices.zip"
 LANGS = {"English": "EN_", "French": "FR_", "German": "DE_", "Spanish": "SP_", "Italian": "IT_", "Portuguese": "PO_"}
@@ -71,22 +79,25 @@ def speech_level(mono):
 _targets = {}
 
 
-def target_level(folder):
-    """the character's retail voice's loudness (their sample.wav), so a new line is as loud as their old ones"""
-    if folder not in _targets:
-        sample = folder / "sample.wav"
+def target_level(wav):
+    """the character's retail voice's loudness (their sample.wav; a per-line recording's, its own retail recording, .ref.wav), so a
+    new line is as loud as their old ones"""
+    sample = wav.parent / "sample.wav"
+    if not sample.exists():
+        sample = wav.with_name(wav.stem + ".ref.wav")
+    if sample not in _targets:
         level = None
         if sample.exists():
             d, _ = sf.read(sample, dtype="float32", always_2d=True)
             level = speech_level(d.mean(axis=1))
-        _targets[folder] = level
-    return _targets[folder]
+        _targets[sample] = level
+    return _targets[sample]
 
 
 def encode(wav, ogg):
     data, rate = sf.read(wav, dtype="float32", always_2d=True)
     mono = data.mean(axis=1)
-    want, have = target_level(wav.parent), speech_level(mono)
+    want, have = target_level(wav), speech_level(mono)
     if want is not None and have is not None:
         gain = 10 ** (max(-GAIN_DB, min(GAIN_DB, want - have)) / 20)
         mono = mono * gain
@@ -156,6 +167,37 @@ def main():
                 encoded += 1
             packed.setdefault(f"{prefix}{vox_code(bank_file[bank])}/{key(words(txt))}.ogg", ogg)
 
+    # the retail game's lines in the languages it has no voices in (RetailLines: <Language>\<Character>\<bank>_<id>.txt, index.tsv:
+    # character, file, bank, id, ...)
+    retail_index = RETAIL / "index.tsv"
+    retail_packed = 0
+    if retail_index.exists():
+        retail_file = {}
+        for row in retail_index.read_text(encoding="utf-8").splitlines()[1:]:
+            cols = row.split("\t")
+            if len(cols) > 3:
+                retail_file[cols[2]] = int(cols[1])
+        for lang in UNVOICED:
+            for txt in sorted((RETAIL / lang).glob("*/*.txt")):
+                if txt.name.lower() == "readme.txt":
+                    continue
+                bank, _, ident = txt.stem.rpartition("_")
+                wav = txt.with_suffix(".wav")
+                if bank not in retail_file or not ident.isdigit():
+                    print(f"  {txt}: no bank/id in its name", file=sys.stderr)
+                    continue
+                if not wav.exists():
+                    silent.append(f"{lang}/retail/{txt.stem}")
+                    continue
+                if wav not in cached:
+                    cached[wav] = CACHE / "_retail" / wav.parent.relative_to(RETAIL) / f"{digest(wav)}.ogg"
+                ogg = cached[wav]
+                if not ogg.exists():
+                    encode(wav, ogg)
+                    encoded += 1
+                packed[f"{LANGS[lang]}{vox_code(retail_file[bank])}/r{ident}-{key(words(txt))}.ogg"] = ogg
+                retail_packed += 1
+
     ZIP.parent.mkdir(parents=True, exist_ok=True)
     tmp = ZIP.with_suffix(".part")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
@@ -163,11 +205,11 @@ def main():
             z.write(packed[name], name)
     tmp.replace(ZIP)
     keep = set(cached.values())
-    stale = [o for o in CACHE.glob("*/*/*.ogg") if o not in keep]
+    stale = [o for o in CACHE.rglob("*.ogg") if o not in keep]
     for o in stale:
         o.unlink()
     size = ZIP.stat().st_size / 1e6
-    print(f"{ZIP}: {len(packed)} clips ({encoded} encoded now, {len(stale)} cached clips no recording makes cleared), {size:.0f} MB; "
+    print(f"{ZIP}: {len(packed)} clips, {retail_packed} of them retail lines ({encoded} encoded now, {len(stale)} cached clips no recording makes cleared), {size:.0f} MB; "
           f"{len(silent)} lines with no recording yet")
     by_lang = {}
     for s in silent:
