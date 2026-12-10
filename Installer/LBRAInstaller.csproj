@@ -127,6 +127,8 @@
          checks each against this list of their sizes and SHA-256s (VoicePacks), then puts them in the game's VOICES\ (GameInstall), where
          the engine plays a text's clip (MESSAGE.CPP SpeakClip) -->
     <EmbeddedResource Include="..\out\voices\voices.json" LogicalName="voices.json" Condition="Exists('..\out\voices\voices.json')" />
+    <!-- the setup's words in the game's six languages (Tx.cs) -->
+    <EmbeddedResource Include="SETUPTX.TXT" LogicalName="SETUPTX.TXT" />
     <Resource Include="lbra.ico" />
   </ItemGroup>
 

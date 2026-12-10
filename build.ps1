@@ -3,7 +3,8 @@
 #   2. the game's pictures, if they aren't drawn yet (tools\make_art.ps1);
 #   3. the voices, packed one pack a language into out\voices\voices-<EN..PO>.zip with their list, out\voices\voices.json (tools\pack_voices.py),
 #      when -VoiceLines is given, else the ones there as they are -- the setup carries only the list, the packs are released beside it;
-#   4. the installer, published as a single file, its version the build's date and time (yyyy.M.d.HHmm): an installed game's updater
+#   4. the setup's words checked (tools\setup_tx.py: a row in the six languages for every line it shows);
+#   5. the installer, published as a single file, its version the build's date and time (yyyy.M.d.HHmm): an installed game's updater
 #      takes a setup from the site only if it is no older than itself (Installer\Updater.cs).
 # Windows PowerShell 5.1 or later; MSYS2's UCRT64 toolchain for the engine (C:\msys64), the .NET 10 SDK.
 #   -Lba <folder>   another LBA Assembler checkout than the one beside this repo (a worktree, for a test build)
@@ -40,6 +41,11 @@ if ($VoiceLines) {
 } else { 'No voices (out\voices\voices.json): the new lines are shown, not spoken' }
 # (the packs go beside the setup on the release, the setup downloads the languages the player chooses: release out\voices\voices-*.zip
 # with out\LBRA-Setup.exe -- a setup run from out\ takes them from out\voices\ itself)
+
+# (the setup's words: every line it shows has its row in the six languages, Installer\SETUPTX.TXT -- LBA Assembler's track words too)
+$env:LBA_REPO = $lba
+python (Join-Path $root 'tools\setup_tx.py') check
+if ($LASTEXITCODE -ne 0) { throw "The setup's translation table has faults (tools\setup_tx.py check)." }
 
 $out = if ($Out) { $Out } else { Join-Path $root 'out' }
 if (-not $Version) { $Version = (Get-Date).ToString('yyyy.M.d.HHmm') }

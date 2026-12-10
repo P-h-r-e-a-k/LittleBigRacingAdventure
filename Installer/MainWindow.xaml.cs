@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace LBRAInstaller;
 
@@ -24,33 +25,103 @@ public partial class MainWindow : Window
         // (the series' name, not the Halloween edition's: the user, 2026-10-20)
         TargetBox.Text = target ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", GameInstall.WindowTitle);
         BuildLanguages();
+        BuildLanguagePicker();
         PresetLanguages(TargetBox.Text);
         // (another folder to install into: the languages a game there was installed with)
         TargetBox.LostFocus += (_, _) => { if (HasGame(TargetBox.Text)) PresetLanguages(TargetBox.Text); };
+        Say(() => "");
+        Words();
+        Tx.Changed += LanguageChanged;
+        Closed += (_, _) => Tx.Changed -= LanguageChanged;
     }
+
+    // ---- the setup's own language (the user, 2026-12-10: "default to the users operating system selected language but give them the
+    // choice to change language"): Windows' own at the start (Tx.Start), the globe at the top right to change it, every word put in again
+
+    private readonly Dictionary<string, Button> languageChoices = new();
+
+    private void BuildLanguagePicker()
+    {
+        foreach (var l in VoicePacks.All)
+        {
+            var code = l.Code;
+            var choice = new Button
+            {
+                Content = l.Native, HorizontalContentAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, BorderBrush = Brushes.Transparent,
+                Padding = new Thickness(10, 4, 18, 4), Margin = new Thickness(0, 1, 0, 1),
+            };
+            choice.Click += (_, _) => { LanguagePopup.IsOpen = false; Tx.Use(code); };
+            LanguageList.Children.Add(choice);
+            languageChoices[code] = choice;
+        }
+    }
+
+    private void LanguageButton_Click(object sender, RoutedEventArgs e) { if (!busy) LanguagePopup.IsOpen = !LanguagePopup.IsOpen; }
+
+    private void LanguageChanged()
+    {
+        // (the game's languages follow the setup's while the player hasn't chosen them, nor a game in the folder has its own)
+        if (!languagesTouched && !HasGame(TargetBox.Text)) PresetLanguages(TargetBox.Text);
+        Words();
+    }
+
+    // Every word of the window in the language in use
+    private void Words()
+    {
+        Title = Tx.F("{0} - Setup", GameInstall.Title);
+        Intro.Text = Tx.T("Kart races and a story across the islands of Little Big Adventure 2, on LBA2's engine. The game is made from your own copies of " +
+                          "Little Big Adventure and Little Big Adventure 2: choose their folders and a folder to install into. Their files are copied, never changed.");
+        LanguageShown.Text = VoicePacks.Find(Tx.Code)!.Native;
+        LanguageButton.ToolTip = Tx.T("The setup's language");
+        foreach (var (code, choice) in languageChoices)
+        {
+            var current = code == Tx.Code;
+            choice.Foreground = current ? (Brush)FindResource("Gold") : Foreground;
+            choice.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        Lba1Box.ToolTip = Tx.T("The folder with LBA1's SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR");
+        Lba2Box.ToolTip = Tx.T("The folder with LBA2's RESS.HQR, SCENE.HQR and BODY.HQR");
+        Browse1.Content = Browse2.Content = Browse3.Content = Tx.T("Browse…");
+        TargetLabel.Text = Tx.T("Install into");
+        LanguagesLabel.Text = Tx.T("Languages");
+        PlayInLabel.Text = Tx.T("Play in");
+        ShortcutBox.Content = Tx.T("Put a shortcut on the desktop");
+        PlayButton.Content = Tx.T("Play");
+        InstallButton.Content = Tx.T("Install");
+        CloseButton.Content = Tx.T("Close");
+        foreach (var l in VoicePacks.All)
+        {
+            var pack = VoicePacks.Packs.TryGetValue(l.Code, out var p) ? p : null;
+            var box = languageBoxes[l.Code];
+            box.Content = pack is null ? l.Native : $"{l.Native}  ({VoicePacks.ShownSize(pack.Bytes)})";
+            box.ToolTip = pack is null ? Tx.F("{0}: no voices in this setup", Tx.Name(l))
+                : Tx.F("{0}: its voices, {1:N0} lines, a {2} download", Tx.Name(l), pack.Clips, VoicePacks.ShownSize(pack.Bytes));
+        }
+        LanguagesChanged();
+        if (!busy) Status.Text = status();
+    }
+
+    // The status line: what it says, said again in another language
+    private Func<string> status = () => "";
+    private void Say(Func<string> what) { status = what; Status.Text = what(); }
 
     // ---- the languages (2026-12-07): a box for each whose voices are got (VoicePacks, one download a language, its size shown), and the
     // one the game starts in among those ticked
     private readonly Dictionary<string, CheckBox> languageBoxes = new();
     private readonly Dictionary<string, RadioButton> playInButtons = new();
-    private bool presetting;
+    private bool presetting, languagesTouched;
 
     private void BuildLanguages()
     {
         foreach (var l in VoicePacks.All)
         {
-            var pack = VoicePacks.Packs.TryGetValue(l.Code, out var p) ? p : null;
-            var box = new CheckBox
-            {
-                Content = pack is null ? l.Native : $"{l.Native}  ({VoicePacks.Size(pack.Bytes)})", Foreground = Foreground, Margin = new Thickness(0, 2, 18, 4),
-                ToolTip = pack is null ? $"{l.English}: no voices in this setup" : $"{l.English}: its voices, {pack.Clips:N0} lines, a {VoicePacks.Size(pack.Bytes)} download",
-            };
-            box.Checked += (_, _) => LanguagesChanged();
-            box.Unchecked += (_, _) => LanguagesChanged();
+            var box = new CheckBox { Content = l.Native, Foreground = Foreground, Margin = new Thickness(0, 2, 18, 4) };
+            box.Checked += (_, _) => LanguagesChanged(touched: true);
+            box.Unchecked += (_, _) => LanguagesChanged(touched: true);
             LanguageBoxes.Children.Add(box);
             languageBoxes[l.Code] = box;
             var radio = new RadioButton { Content = l.Native, GroupName = "PlayIn", Foreground = Foreground, Margin = new Thickness(0, 2, 18, 4), Visibility = Visibility.Collapsed };
-            radio.Checked += (_, _) => LanguagesChanged();
+            radio.Checked += (_, _) => LanguagesChanged(touched: true);
             PlayInButtons.Children.Add(radio);
             playInButtons[l.Code] = radio;
         }
@@ -58,15 +129,16 @@ public partial class MainWindow : Window
 
     private static bool HasGame(string folder) => !string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder) && File.Exists(Path.Combine(folder, GameInstall.MenuFile));
 
-    // A game in the folder: the languages it was installed with (or its players play in); else Windows' own language
+    // A game in the folder: the languages it was installed with (or its players play in); else the setup's own language (Windows', till
+    // the player picks another)
     private void PresetLanguages(string folder)
     {
         var info = HasGame(folder) ? Updater.Load(folder) : null;
-        var codes = VoicePacks.Normalise(info?.Languages ?? (HasGame(folder) ? VoicePacks.FromSettings(folder) : null) ?? new[] { VoicePacks.Default() });
-        if (codes.Length == 0) codes = new[] { VoicePacks.Default() };
+        var codes = VoicePacks.Normalise(info?.Languages ?? (HasGame(folder) ? VoicePacks.FromSettings(folder) : null) ?? new[] { Tx.Code });
+        if (codes.Length == 0) codes = new[] { Tx.Code };
         presetting = true;
         foreach (var (code, box) in languageBoxes) box.IsChecked = codes.Contains(code);
-        var play = info?.GameLanguage is { } g && codes.Contains(g) ? g : codes.Contains(VoicePacks.Default()) ? VoicePacks.Default() : codes[0];
+        var play = info?.GameLanguage is { } g && codes.Contains(g) ? g : codes.Contains(Tx.Code) ? Tx.Code : codes[0];
         playInButtons[play].IsChecked = true;
         presetting = false;
         LanguagesChanged();
@@ -74,31 +146,32 @@ public partial class MainWindow : Window
 
     private string[] ChosenLanguages => VoicePacks.All.Where(l => languageBoxes[l.Code].IsChecked == true).Select(l => l.Code).ToArray();
 
-    private string PlayIn => ChosenLanguages.FirstOrDefault(c => playInButtons[c].IsChecked == true) ?? ChosenLanguages.FirstOrDefault() ?? VoicePacks.Default();
+    private string PlayIn => ChosenLanguages.FirstOrDefault(c => playInButtons[c].IsChecked == true) ?? ChosenLanguages.FirstOrDefault() ?? Tx.Code;
 
-    private void LanguagesChanged()
+    private void LanguagesChanged(bool touched = false)
     {
         if (presetting) return;
+        if (touched) languagesTouched = true;
         var chosen = ChosenLanguages;
         foreach (var (code, radio) in playInButtons) radio.Visibility = chosen.Contains(code) ? Visibility.Visible : Visibility.Collapsed;
         // (the language played in unticked: another ticked one)
         if (chosen.Length > 0 && !chosen.Any(c => playInButtons[c].IsChecked == true))
         {
             presetting = true;
-            playInButtons[chosen.Contains(VoicePacks.Default()) ? VoicePacks.Default() : chosen[0]].IsChecked = true;
+            playInButtons[chosen.Contains(Tx.Code) ? Tx.Code : chosen[0]].IsChecked = true;
             presetting = false;
         }
         var bytes = chosen.Sum(c => VoicePacks.Packs.TryGetValue(c, out var p) ? p.Bytes : 0);
-        LanguageNote.Text = chosen.Length == 0 ? "Choose at least one language."
-            : VoicePacks.Packs.Count == 0 ? "This setup has no voices of its own: the game speaks with Little Big Adventure 2's voices only."
-            : $"The voices of each language ticked are downloaded as the game installs: {VoicePacks.Size(bytes)} in all. " +
-              "Every language's words are always in the game (its Options, Language).";
+        LanguageNote.Text = chosen.Length == 0 ? Tx.T("Choose at least one language.")
+            : VoicePacks.Packs.Count == 0 ? Tx.T("This setup has no voices of its own: the game speaks with Little Big Adventure 2's voices only.")
+            : Tx.F("The voices of each language ticked are downloaded as the game installs: {0} in all.", VoicePacks.ShownSize(bytes)) + " " +
+              Tx.T("Every language's words are always in the game (its Options, Language).");
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string boxName } || FindName(boxName) is not TextBox box) return;
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder", InitialDirectory = Directory.Exists(box.Text) ? box.Text : null };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Tx.T("Choose the folder"), InitialDirectory = Directory.Exists(box.Text) ? box.Text : null };
         if (dialog.ShowDialog(this) == true)
         {
             box.Text = dialog.FolderName;
@@ -110,14 +183,14 @@ public partial class MainWindow : Window
     {
         if (busy) return;
         string lba1 = Lba1Box.Text.Trim(), lba2 = Lba2Box.Text.Trim(), target = TargetBox.Text.Trim();
-        if (!GameInstall.IsLba1Folder(lba1)) { MessageBox.Show(this, "That isn't Little Big Adventure's folder: it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR.", Title); return; }
-        if (!GameInstall.IsLba2Folder(lba2)) { MessageBox.Show(this, "That isn't Little Big Adventure 2's folder: it needs RESS.HQR, SCENE.HQR and BODY.HQR.", Title); return; }
-        if (string.IsNullOrWhiteSpace(target)) { MessageBox.Show(this, "Choose a folder to install into.", Title); return; }
+        if (!GameInstall.IsLba1Folder(lba1)) { AskBox.Tell(this, Tx.T("That isn't Little Big Adventure's folder: it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR.")); return; }
+        if (!GameInstall.IsLba2Folder(lba2)) { AskBox.Tell(this, Tx.T("That isn't Little Big Adventure 2's folder: it needs RESS.HQR, SCENE.HQR and BODY.HQR.")); return; }
+        if (string.IsNullOrWhiteSpace(target)) { AskBox.Tell(this, Tx.T("Choose a folder to install into.")); return; }
         var languages = ChosenLanguages;
         var playIn = PlayIn;
-        if (languages.Length == 0) { MessageBox.Show(this, "Choose at least one language.", Title); return; }
+        if (languages.Length == 0) { AskBox.Tell(this, Tx.T("Choose at least one language.")); return; }
         if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !File.Exists(Path.Combine(target, GameInstall.MenuFile))
-            && MessageBox.Show(this, $"{target} isn't empty. Install into it anyway?", Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            && AskBox.Ask(this, Tx.F("{0} isn't empty. Install into it anyway?", target), Tx.T("Install"), Tx.T("Cancel")) != 0) return;
         // LBA1's music: in the LBA1 folder or a GOG or Steam LBA1 on this PC -- else the player is asked where it is (the user, 2026-10-20:
         // players reporting no music), or installs without it (the race then plays LBA2's music)
         string? music = null;
@@ -126,19 +199,18 @@ public partial class MainWindow : Window
             {
                 // (without the CD music, LBA1's own MIDI score of it when its MIDI_MI.HQR is there: TempleMusicMidi)
                 var midi = File.Exists(Path.Combine(lba1, LBAAssembler.Terrain.Temple.TempleMusic.MidiArchiveName));
-                var answer = MessageBox.Show(this,
-                    $"Little Big Adventure's CD music (the temple's track on its CD) wasn't found in {lba1}, nor in a GOG or Steam copy of the game on this PC. " +
-                    (midi ? "Without it the Halloween race plays Little Big Adventure's own MIDI version of the temple's music instead -- the one the game itself plays without its CD -- through Windows' MIDI synth."
-                          : "Without it the Halloween race plays Little Big Adventure 2's music instead.") +
-                    "\n\nYes: choose the folder the CD music is in -- Little Big Adventure's GOG or Steam folder, or a folder with its CD image (LBA.GOG, LBA.iso, or a .cue and .bin) " +
-                    "or its music tracks (Track_06.mp3).\nNo: install " + (midi ? "with the MIDI version." : "without it.") + "\nCancel: don't install yet.",
-                    Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (answer == MessageBoxResult.Cancel) return;
-                if (answer == MessageBoxResult.No) break;
-                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "The folder with Little Big Adventure's music" };
+                var answer = AskBox.Ask(this,
+                    Tx.F("Little Big Adventure's CD music (the temple's track on its CD) wasn't found in {0}, nor in a GOG or Steam copy of the game on this PC.", lba1) + " " +
+                    (midi ? Tx.T("Without it the Halloween race plays Little Big Adventure's own MIDI version of the temple's music instead -- the one the game itself plays without its CD -- through Windows' MIDI synth.")
+                          : Tx.T("Without it the Halloween race plays Little Big Adventure 2's music instead.")) +
+                    "\n\n" + Tx.T("The CD music can be in Little Big Adventure's GOG or Steam folder, or a folder with its CD image (LBA.GOG, LBA.iso, or a .cue and .bin) or its music tracks (Track_06.mp3)."),
+                    Tx.T("Choose the folder..."), midi ? Tx.T("Install with the MIDI version") : Tx.T("Install without it"), Tx.T("Not yet"));
+                if (answer == 2) return;
+                if (answer == 1) break;
+                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Tx.T("The folder with Little Big Adventure's music") };
                 if (dialog.ShowDialog(this) != true) continue;
                 if (GameInstall.HasMusic(dialog.FolderName, lba1)) { music = dialog.FolderName; break; }
-                MessageBox.Show(this, $"There's no Little Big Adventure CD music in {dialog.FolderName} (nor in the two folders above it).", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                AskBox.TellWarning(this, Tx.F("There's no Little Big Adventure CD music in {0} (nor in the two folders above it).", dialog.FolderName));
             }
         // LBA2's menu music (its title theme, an audio track on LBA2's CD): in the LBA2 folder or a GOG or Steam LBA2 on this PC -- else asked
         // for (the user, 2026-10-20: a copy of the CD's files installed with silent menus and no warning)
@@ -146,20 +218,19 @@ public partial class MainWindow : Window
         if (GameInstall.MenuMusicFolderFor(lba2) is null)
             while (true)
             {
-                var answer = MessageBox.Show(this,
-                    $"Little Big Adventure 2's menu music wasn't found in {lba2}, nor in a GOG or Steam copy of the game on this PC. It's an audio track on LBA2's CD, " +
-                    "so a copy of the CD's files hasn't got it, and without it the menus have no music.\n\n" +
-                    "Yes: choose the folder it's in -- Little Big Adventure 2's GOG or Steam folder (LBA2.OGG and LBA2.DAT), or a folder with an image of its CD (a .cue and .bin).\n" +
-                    "No: install without it.\nCancel: don't install yet.",
-                    Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (answer == MessageBoxResult.Cancel) return;
-                if (answer == MessageBoxResult.No) break;
-                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "The folder with Little Big Adventure 2's music" };
+                var answer = AskBox.Ask(this,
+                    Tx.F("Little Big Adventure 2's menu music wasn't found in {0}, nor in a GOG or Steam copy of the game on this PC.", lba2) + " " +
+                    Tx.T("It's an audio track on LBA2's CD, so a copy of the CD's files hasn't got it, and without it the menus have no music.") + "\n\n" +
+                    Tx.T("It can be in Little Big Adventure 2's GOG or Steam folder (LBA2.OGG and LBA2.DAT), or a folder with an image of its CD (a .cue and .bin)."),
+                    Tx.T("Choose the folder..."), Tx.T("Install without it"), Tx.T("Not yet"));
+                if (answer == 2) return;
+                if (answer == 1) break;
+                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Tx.T("The folder with Little Big Adventure 2's music") };
                 if (dialog.ShowDialog(this) != true) continue;
                 if (GameInstall.HasMenuMusic(dialog.FolderName)) { music2 = dialog.FolderName; break; }
-                MessageBox.Show(this, $"There's no Little Big Adventure 2 menu music in {dialog.FolderName}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                AskBox.TellWarning(this, Tx.F("There's no Little Big Adventure 2 menu music in {0}.", dialog.FolderName));
             }
-        busy = true; InstallButton.IsEnabled = false; PlayButton.IsEnabled = false;
+        busy = true; InstallButton.IsEnabled = false; PlayButton.IsEnabled = false; LanguageButton.IsEnabled = false;
         // (what the install did goes to <install folder>\setup.log, as a headless install's does -- the window shows only its progress)
         var lines = new List<string>();
         void Log(string line) { lock (lines) lines.Add(line); }
@@ -170,7 +241,7 @@ public partial class MainWindow : Window
             try { await Task.Run(() => GameInstall.Run(lba1, lba2, target, Report, Log, source, music, music2, languages, playIn)); }
             finally { try { Directory.CreateDirectory(target); File.WriteAllLines(Path.Combine(target, "setup.log"), lines); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
             if (shortcut) { try { Shortcut.Desktop(Path.Combine(target, GameInstall.GameExe), GameInstall.Title, Path.Combine(target, GameInstall.IconFile)); Log("a shortcut on the desktop"); } catch (Exception error) { Log("no shortcut: " + error.Message); } }
-            Status.Text = "Installed. Ready, steady, go!";
+            Say(() => Tx.T("Installed. Ready, steady, go!"));
             PlayButton.IsEnabled = true;
             // (installed: Install stays greyed -- a second press installed it all again; a failed install can be tried again)
             installed = true;
@@ -178,10 +249,10 @@ public partial class MainWindow : Window
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             try { File.AppendAllText(Path.Combine(target, "setup.log"), "FAILED: " + error + "\n"); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { }
-            Status.Text = "Not installed: " + error.Message;
-            MessageBox.Show(this, "Not installed: " + error.Message, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Say(() => Tx.F("Not installed: {0}", error.Message));
+            AskBox.TellWarning(this, Tx.F("Not installed: {0}", error.Message));
         }
-        finally { busy = false; InstallButton.IsEnabled = !installed; }
+        finally { busy = false; InstallButton.IsEnabled = !installed; LanguageButton.IsEnabled = true; }
     }
 
     private void Play_Click(object sender, RoutedEventArgs e)

@@ -272,9 +272,9 @@ internal static class BugReport
         if (consent == "off") return;
         if (consent != "auto")
         {
-            var yes = MessageBox.Show("Send a report of this to the game's public GitHub page, now and whenever something goes wrong from now on?\n\n" +
-                                      "It includes the game's log, with names, folders and addresses removed. You can turn this off in Options.",
-                                      GameInstall.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            var yes = AskBox.Ask(null, Tx.T("Send a report of this to the game's public GitHub page, now and whenever something goes wrong from now on?") + "\n\n" +
+                                       Tx.T("It includes the game's log, with names, folders and addresses removed. You can turn this off in Options."),
+                                 Tx.T("Send reports"), Tx.T("Don't send")) == 0;
             SetConsent(installDir, yes ? "auto" : "off");
             if (!yes) return;
         }

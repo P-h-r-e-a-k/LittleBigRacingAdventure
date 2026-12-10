@@ -25,7 +25,7 @@ internal sealed class TrackMakerWindow : Window
     private readonly Canvas overlay = new() { IsHitTestVisible = false };
     private readonly StackPanel checks = new() { Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBlock said = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly TextBox nameBox = new() { Text = "My track", MaxLength = RaceTrackShare.MaxName, Padding = new Thickness(3) };
+    private readonly TextBox nameBox = new() { Text = Tx.T("My track"), MaxLength = RaceTrackShare.MaxName, Padding = new Thickness(3) };
     private readonly ScaleTransform zoom = new(1, 1);
     private readonly TrackPieceSet pieces = new();
     private readonly Stack<List<TrackPiece>> undo = new();
@@ -43,7 +43,7 @@ internal sealed class TrackMakerWindow : Window
     public TrackMakerWindow(string installDir)
     {
         this.installDir = installDir;
-        UpdateLook.Dress(this, $"{GameInstall.Title} - Make a track");
+        UpdateLook.Dress(this, $"{GameInstall.Title} - {Tx.T("Make a track")}");
         Width = 1180; Height = 780; ResizeMode = ResizeMode.CanResize; SizeToContent = SizeToContent.Manual;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (Environment.GetEnvironmentVariable("LBRA_SETUP_WINDOW_POS") is { } pos && pos.Split(',') is [var x, var y]
@@ -52,47 +52,47 @@ internal sealed class TrackMakerWindow : Window
         var dock = new DockPanel { Margin = new Thickness(14) };
         // the top: the island
         var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        top.Children.Add(new TextBlock { Text = "Island  ", VerticalAlignment = VerticalAlignment.Center });
+        top.Children.Add(new TextBlock { Text = Tx.T("Island") + "  ", VerticalAlignment = VerticalAlignment.Center });
         foreach (var i in RaceTrackIsland.BuiltIn.Where(i => i.CustomMap is null && IsRetail(i)).GroupBy(i => i.Shown).Select(g => g.First()))
-            islandBox.Items.Add(new ComboBoxItem { Content = i.Shown, Tag = i });
+            islandBox.Items.Add(new ComboBoxItem { Content = Tx.T(i.Shown), Tag = i });
         islandBox.SelectionChanged += (_, _) => { if (islandBox.SelectedItem is ComboBoxItem { Tag: RaceTrackIsland i }) LoadIsland(i); };
         top.Children.Add(islandBox);
-        top.Children.Add(new TextBlock { Text = "   Ctrl + wheel zooms the map", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+        top.Children.Add(new TextBlock { Text = "   " + Tx.T("Ctrl + wheel zooms the map"), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
         DockPanel.SetDock(top, Dock.Top);
         dock.Children.Add(top);
 
         // the left: the pieces and what to do with them
         var left = new StackPanel { Width = 250, Margin = new Thickness(0, 0, 12, 0) };
-        left.Children.Add(Heading("Pieces: choose one, click on the map"));
+        left.Children.Add(Heading(Tx.T("Pieces: choose one, click on the map")));
         var wrap = new WrapPanel();
         foreach (var s in TrackSection.Laid)
         {
-            var b = new Button { Content = s.Name, ToolTip = s.Tip, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(6, 2, 6, 2) };
-            b.Click += (_, _) => { armed = s; selected = null; heading = pieces.OpenEnds().LastOrDefault().Heading; Say($"{s.Name}: click on the map -- near a yellow ring it joins on. Q / E turn it, Esc stops."); Draw(); };
+            var b = new Button { Content = Tx.T(s.Name), ToolTip = Tx.T(s.Tip), Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(6, 2, 6, 2) };
+            b.Click += (_, _) => { armed = s; selected = null; heading = pieces.OpenEnds().LastOrDefault().Heading; Say(Tx.F("{0}: click on the map -- near a yellow ring it joins on. Q / E turn it, Esc stops.", Tx.T(s.Name))); Draw(); };
             wrap.Children.Add(b);
         }
         left.Children.Add(wrap);
         var tools = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-        tools.Children.Add(Small("Turn (Q)", () => Turn(-1)));
-        tools.Children.Add(Small("Turn (E)", () => Turn(1)));
-        tools.Children.Add(Small("Up (PgUp)", () => Lift(1)));
-        tools.Children.Add(Small("Down (PgDn)", () => Lift(-1)));
-        tools.Children.Add(Small("Ramp up (R)", () => Tilt(1)));
-        tools.Children.Add(Small("Ramp down (F)", () => Tilt(-1)));
-        tools.Children.Add(Small("Delete", DeleteSelected));
-        tools.Children.Add(Small("Undo", Undo));
-        tools.Children.Add(Small("Clear", () => { Remember(); pieces.Pieces.Clear(); selected = null; Changed(); }));
+        tools.Children.Add(Small(Tx.T("Turn") + " (Q)", () => Turn(-1)));
+        tools.Children.Add(Small(Tx.T("Turn") + " (E)", () => Turn(1)));
+        tools.Children.Add(Small(Tx.T("Up") + " (PgUp)", () => Lift(1)));
+        tools.Children.Add(Small(Tx.T("Down") + " (PgDn)", () => Lift(-1)));
+        tools.Children.Add(Small(Tx.T("Ramp up") + " (R)", () => Tilt(1)));
+        tools.Children.Add(Small(Tx.T("Ramp down") + " (F)", () => Tilt(-1)));
+        tools.Children.Add(Small(Tx.T("Delete"), DeleteSelected));
+        tools.Children.Add(Small(Tx.T("Undo"), Undo));
+        tools.Children.Add(Small(Tx.T("Clear"), () => { Remember(); pieces.Pieces.Clear(); selected = null; Changed(); }));
         left.Children.Add(tools);
-        left.Children.Add(Heading("Start from"));
+        left.Children.Add(Heading(Tx.T("Start from")));
         var starter = new ComboBox { Margin = new Thickness(0, 0, 0, 4) };
-        foreach (var s in TrackPieceSet.Starters) starter.Items.Add(new ComboBoxItem { Content = s.Name, ToolTip = s.Tip });
+        foreach (var s in TrackPieceSet.Starters) starter.Items.Add(new ComboBoxItem { Content = Tx.T(s.Name), ToolTip = Tx.T(s.Tip) });
         starter.SelectedIndex = 0;
         left.Children.Add(starter);
         var startRow = new WrapPanel();
-        startRow.Children.Add(Small("Lay it in the middle", () => LayStarter(TrackPieceSet.Starters[Math.Max(0, starter.SelectedIndex)].Name)));
-        startRow.Children.Add(Small("Close the lap", CloseLap));
+        startRow.Children.Add(Small(Tx.T("Lay it in the middle"), () => LayStarter(TrackPieceSet.Starters[Math.Max(0, starter.SelectedIndex)].Name)));
+        startRow.Children.Add(Small(Tx.T("Close the lap"), CloseLap));
         left.Children.Add(startRow);
-        left.Children.Add(Heading("The track"));
+        left.Children.Add(Heading(Tx.T("The track")));
         left.Children.Add(checks);
         left.Children.Add(said);
         DockPanel.SetDock(left, Dock.Left);
@@ -100,12 +100,12 @@ internal sealed class TrackMakerWindow : Window
 
         // the bottom: the name and Save
         var bottom = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
-        var save = new Button { Content = "Save to my shared tracks", MinWidth = 200, IsDefault = true, Background = UpdateLook.Brush("AccentDark") };
+        var save = new Button { Content = Tx.T("Save to my shared tracks"), MinWidth = 200, IsDefault = true, Background = UpdateLook.Brush("AccentDark") };
         save.Click += (_, _) => Save();
-        var close = new Button { Content = "Close", MinWidth = 90, Margin = new Thickness(10, 0, 0, 0), IsCancel = true };
+        var close = new Button { Content = Tx.T("Close"), MinWidth = 90, Margin = new Thickness(10, 0, 0, 0), IsCancel = true };
         DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(save, Dock.Right);
         bottom.Children.Add(close); bottom.Children.Add(save);
-        bottom.Children.Add(new TextBlock { Text = "Its name  ", VerticalAlignment = VerticalAlignment.Center });
+        bottom.Children.Add(new TextBlock { Text = Tx.T("Its name") + "  ", VerticalAlignment = VerticalAlignment.Center });
         nameBox.Margin = new Thickness(0, 0, 10, 0);
         bottom.Children.Add(nameBox);
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -129,7 +129,7 @@ internal sealed class TrackMakerWindow : Window
         Content = dock;
         PreviewKeyDown += Key;
         if (islandBox.Items.Count > 0) islandBox.SelectedIndex = 0;
-        else Say("No island of the game was found in the install folder.");
+        else Say(Tx.T("No island of the game was found in the install folder."));
     }
 
     private static TextBlock Heading(string text) => new() { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 4) };
@@ -175,7 +175,7 @@ internal sealed class TrackMakerWindow : Window
     {
         try
         {
-            var bytes = RetailIsland(chosen) ?? throw new InvalidDataException("the game's own file of it isn't found (the LBA2 folder the game was installed from)");
+            var bytes = RetailIsland(chosen) ?? throw new InvalidDataException(Tx.T("the game's own file of it isn't found (the LBA2 folder the game was installed from)"));
             var file = IslandScaler.AsBuilt(IslandFile.Parse(bytes), chosen, new List<string>());
             var renderer = new IslandMapRenderer(file, IslandMapRenderer.LoadPalette(installDir, System.IO.Path.GetFileNameWithoutExtension(chosen.IleFile)), MapScale);
             renderer.RenderAll(MapView.Terrain);
@@ -185,12 +185,12 @@ internal sealed class TrackMakerWindow : Window
             overlay.Width = renderer.PixelWidth; overlay.Height = renderer.PixelHeight;
             zoom.ScaleX = zoom.ScaleY = Math.Clamp(Math.Min(820.0 / renderer.PixelWidth, 640.0 / renderer.PixelHeight), 0.3, 2);
             pieces.Pieces.Clear(); undo.Clear(); selected = null; armed = null; ghost = null;
-            Say($"{chosen.Shown}: lay a starter track, or choose a piece and click on the map.");
+            Say(Tx.F("{0}: lay a starter track, or choose a piece and click on the map.", Tx.T(chosen.Shown)));
             Changed();
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
-            Say($"{chosen.Shown} can't be read: {e.Message}");
+            Say(Tx.F("{0} can't be read: {1}", Tx.T(chosen.Shown), e.Message));
         }
     }
 
@@ -270,29 +270,29 @@ internal sealed class TrackMakerWindow : Window
     private void Lift(int way)
     {
         const double step = 250;
-        if (armed is not null) { lift = Math.Max(0, lift + way * step); Say($"Laid {lift:0} over the ground where it joins nothing (a raised road)."); return; }
-        if (selected is not { } s) { Say("Choose a piece to lay, or click one to select it, first."); return; }
+        if (armed is not null) { lift = Math.Max(0, lift + way * step); Say(Tx.F("Laid {0:0} over the ground where it joins nothing (a raised road).", lift)); return; }
+        if (selected is not { } s) { Say(Tx.T("Choose a piece to lay, or click one to select it, first.")); return; }
         Remember();
         var i = pieces.Pieces.IndexOf(s);
         selected = pieces.Pieces[i] = s with { Y = Math.Max(Ground(s.X, s.Z), s.Y + way * step) };
         Changed();
-        Say($"{s.Section.Name}: {selected.Y - Ground(s.X, s.Z):0} over the ground.");
+        Say(Tx.F("{0}: {1:0} over the ground.", Tx.T(s.Section.Name), selected.Y - Ground(s.X, s.Z)));
     }
 
     // R, F: the Ramp being laid, or the one selected, 5 % steeper up or down (about its middle)
     private void Tilt(int way)
     {
-        if (armed is { Tilts: true }) { tilt = Math.Clamp(tilt + way * TrackPiece.TiltStep, -TrackPiece.TiltMost, TrackPiece.TiltMost); Say($"The Ramp climbs {tilt:0} over its length."); return; }
+        if (armed is { Tilts: true }) { tilt = Math.Clamp(tilt + way * TrackPiece.TiltStep, -TrackPiece.TiltMost, TrackPiece.TiltMost); Say(Tx.F("The Ramp climbs {0:0} over its length.", tilt)); return; }
         if (selected is { Section.Tilts: true } s)
         {
             Remember();
             var i = pieces.Pieces.IndexOf(s);
             selected = pieces.Pieces[i] = s.TiltedBy(way);
             Changed();
-            Say($"The Ramp climbs {selected.Tilt:0} over its length.");
+            Say(Tx.F("The Ramp climbs {0:0} over its length.", selected.Tilt));
             return;
         }
-        Say("Only the Ramp tilts: choose the Ramp, or select one.");
+        Say(Tx.T("Only the Ramp tilts: choose the Ramp, or select one."));
     }
 
     private void DeleteSelected()
@@ -316,14 +316,14 @@ internal sealed class TrackMakerWindow : Window
         pieces.Pieces.Clear(); selected = null;
         pieces.Pieces.AddRange(TrackPieceSet.Starter(name, cx - 15, cz - 12, Ground(cx, cz), 0));
         Changed();
-        Say($"The {name} is laid in the middle of the island: change it as you like, or save it.");
+        Say(Tx.F("{0}: laid in the middle of the island. Change it as you like, or save it.", Tx.T(name)));
     }
 
     private void CloseLap()
     {
         if (pieces.CloseLap(out var why) is not { } closing) { Say(why); return; }
         Remember(); pieces.Pieces.AddRange(closing); Changed();
-        Say($"The lap is closed with {string.Join(", ", closing.Select(c => c.Section.Name))}.");
+        Say(Tx.F("The lap is closed with {0}.", string.Join(", ", closing.Select(c => Tx.T(c.Section.Name)))));
     }
 
     private List<(double X, double Z, double Y)> problemSpots = new();
@@ -395,9 +395,9 @@ internal sealed class TrackMakerWindow : Window
     {
         if (island is null || ground is null) return;
         var name = nameBox.Text.Trim();
-        if (name.Length == 0) { Say("Give the track a name first."); nameBox.Focus(); return; }
+        if (name.Length == 0) { Say(Tx.T("Give the track a name first.")); nameBox.Focus(); return; }
         var result = pieces.MakePlan(ground);
-        if (result.Plan is null) { Say("The track can't be saved yet: " + string.Join(" ", result.Problems)); return; }
+        if (result.Plan is null) { Say(Tx.T("The track can't be saved yet:") + " " + string.Join(" ", result.Problems)); return; }
         try
         {
             var folder = SharedTracks.Folder(installDir);
@@ -418,7 +418,7 @@ internal sealed class TrackMakerWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Say($"The track can't be saved: {e.Message}");
+            Say(Tx.F("The track can't be saved: {0}", e.Message));
         }
     }
 }

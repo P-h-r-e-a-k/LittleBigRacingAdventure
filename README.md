@@ -39,6 +39,15 @@ copy of the engine is marked a windowed program, so no console window opens besi
 game was `Little Big Halloween Racing Adventure.exe` until 2026-10-19) removes the old exe and moves the desktop shortcut to `LBRA.exe`;
 the player's `User\` folder is never touched.
 
+The setup speaks the game's six languages (English, French, German, Spanish, Italian, Portuguese). Its window opens in Windows' own
+language (English when Windows' is none of the six), and the globe at its top right changes it; while the player hasn't ticked the game's
+languages themselves, the game's language follows the setup's. The windows the game opens (an update, shared tracks and the track
+maker, sharing and importing ghosts, a report after a failed update) are in the language the game is played in: the game hands it over
+as `LBRA_LANGUAGE` (EN FR DE SP IT PO), else the language it was installed to play in. Its messages are its own windows, their buttons
+saying what each does in that language, not Windows' OK and Cancel. The words are in `Installer\SETUPTX.TXT`, a row a line in the six;
+`python tools\setup_tx.py check` finds any line the code shows without a row. `setup.log` and `update.log` write their own lines in
+English (an install's steps and an error shown to the player are logged as shown).
+
 ## Updates
 
 The game updates from the newest release on GitHub, <https://github.com/P-h-r-e-a-k/LittleBigRacingAdventure/releases/latest/download/LBRA-Setup.exe>: publishing a release with `LBRA-Setup.exe` attached is all it takes. A draft or a pre-release isn't offered. Installs from before this change still look at <https://lbabirthdayevent.com/LBRA-Setup.exe>, so a setup with this change has to go up there once to bring them over.

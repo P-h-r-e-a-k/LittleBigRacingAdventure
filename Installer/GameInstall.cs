@@ -236,13 +236,13 @@ internal static class GameInstall
         var playIn = VoicePacks.Find(gameLanguage ?? before?.GameLanguage)?.Code is { } g && chosen.Contains(g) ? g
             : chosen.Contains(VoicePacks.Default()) ? VoicePacks.Default() : chosen[0];
         log($"languages: {string.Join(", ", chosen.Select(c => VoicePacks.Find(c)!.English))}; the game in {VoicePacks.Find(playIn)!.English}");
-        if (!IsLba1Folder(lba1)) throw new InvalidDataException($"{lba1} isn't an LBA1 game folder (it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR).");
-        if (!IsLba2Folder(lba2)) throw new InvalidDataException($"{lba2} isn't an LBA2 game folder (it needs RESS.HQR, SCENE.HQR and BODY.HQR).");
+        if (!IsLba1Folder(lba1)) throw new InvalidDataException(Tx.F("{0} isn't an LBA1 game folder (it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR).", lba1));
+        if (!IsLba2Folder(lba2)) throw new InvalidDataException(Tx.F("{0} isn't an LBA2 game folder (it needs RESS.HQR, SCENE.HQR and BODY.HQR).", lba2));
         Directory.CreateDirectory(target);
-        if (Same(target, lba2) || Same(target, lba1)) throw new InvalidDataException("Install into a folder of its own, not into a game's folder.");
+        if (Same(target, lba2) || Same(target, lba1)) throw new InvalidDataException(Tx.T("Install into a folder of its own, not into a game's folder."));
 
         // ---- 1. LBA2
-        progress(0.01, "Copying LBA2's data");
+        progress(0.01, Tx.T("Copying LBA2's data"));
         var files = new List<(string From, string To)>();
         foreach (var path in Directory.GetFiles(lba2))
         {
@@ -269,7 +269,7 @@ internal static class GameInstall
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             CopyPlain(from, to);
             done += new FileInfo(from).Length;
-            progress(0.01 + 0.44 * done / total, $"Copying LBA2's data: {Path.GetFileName(to)}");
+            progress(0.01 + 0.44 * done / total, Tx.F("Copying LBA2's data: {0}", Path.GetFileName(to)));
         }
         log($"LBA2: {files.Count} files copied ({total / (1024 * 1024)} MB)");
         // (no cinematics in the LBA2 folder -- no VIDEO folder, no disc image to read them out of: the game plays them from the LBA2 CD
@@ -284,7 +284,7 @@ internal static class GameInstall
         RetailFromDisc(images.Select(f => f.From).FirstOrDefault(), files.Select(f => f.To).ToList(), log);
 
         // ---- 2. LBA1
-        progress(0.45, "Copying LBA1's data");
+        progress(0.45, Tx.T("Copying LBA1's data"));
         var lba1Target = Path.Combine(target, Lba1Folder);
         Directory.CreateDirectory(lba1Target);
         var lba1Files = Directory.GetFiles(lba1, "*.HQR");
@@ -294,7 +294,7 @@ internal static class GameInstall
         var packs = VoicePacks.Fetch(target, chosen, (f, what) => progress(0.46 + 0.04 * f, what), log);
 
         // ---- 3. the race tracks
-        progress(0.5, "Building the race tracks");
+        progress(0.5, Tx.T("Building the race tracks"));
         Environment.SetEnvironmentVariable("LBA1_DIR", lba1Target);
         // (LBA1's own temple music, CD track 6, from the player's LBA1 folder -- its CD image beside the HQRs copied above: TempleMusic)
         try { Environment.SetEnvironmentVariable("LBA1_MUSIC_DIR", MusicFolder(lba1, log, music)); }
@@ -311,7 +311,7 @@ internal static class GameInstall
         var doing = "";
         // (the game's texts as the CD has them, before the build adds the mod's: which texts are the mod's, for their voices, step 4)
         var retailText = File.ReadAllBytes(Path.Combine(target, "TEXT.HQR"));
-        var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, p.Doing); }));
+        var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
         // (a shared track the build can't make doesn't stop the game: the one it was building when it stopped -- its progress says which --
         // left out and the rest built again, or all of them where it wasn't one of theirs; the Shared tracks page says so)
         var sharedProblems = new List<string>();
@@ -327,7 +327,7 @@ internal static class GameInstall
                 RaceTrackIsland.SharedIslands.Remove(f.Island);
                 builds.RemoveAll(b => b.Options.Island == f.Island);
             }
-            result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, p.Doing); }));
+            result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
         }
         foreach (var line in result.Log) log("  " + line);
         if (!result.Ok) throw new InvalidDataException(result.Summary);
@@ -335,10 +335,10 @@ internal static class GameInstall
         log($"the race tracks: {builds.Count} islands built in {buildWatch.Elapsed.TotalSeconds:0} s");
 
         // ---- 4. the game
-        progress(0.9, "Writing the game");
+        progress(0.9, Tx.T("Writing the game"));
         var specials = Path.Combine(target, SpecialsFolder);
         Directory.CreateDirectory(specials);
-        var info = RaceTrackService.ReadInfo(target) ?? throw new InvalidDataException("The race track build wrote no RACETRACK.JSON.");
+        var info = RaceTrackService.ReadInfo(target) ?? throw new InvalidDataException(Tx.T("The race track build wrote no RACETRACK.JSON."));
         var menu = new StringBuilder();
         menu.Append($"# {Title}: the race game's menu (LBA Assembler's engine reads it: RACEGAME.CPP). Made by the installer.\n");
         menu.Append($"title={Title}\n");
@@ -506,10 +506,10 @@ internal static class GameInstall
         // the menu's picture: the racing backdrop (an island road at sunset) in LBA2's own palette, in the copy's SCREEN.HQR
         MenuPicture(target);
         log("the menu's picture: SCREEN.HQR entry 4");
-        using (var engine = typeof(GameInstall).Assembly.GetManifestResourceStream("engine.exe") ?? throw new InvalidDataException("The installer has no engine in it."))
+        using (var engine = typeof(GameInstall).Assembly.GetManifestResourceStream("engine.exe") ?? throw new InvalidDataException(Tx.T("The installer has no engine in it.")))
         using (var exe = File.Create(Path.Combine(target, GameExe))) engine.CopyTo(exe);
         // (the game's own icon in the exe, the chequered flag, in place of the engine's: its window, the taskbar and Explorer show it -- GameIcon)
-        using (var ico = typeof(GameInstall).Assembly.GetManifestResourceStream("game/" + IconFile) ?? throw new InvalidDataException("The installer has no icon in it."))
+        using (var ico = typeof(GameInstall).Assembly.GetManifestResourceStream("game/" + IconFile) ?? throw new InvalidDataException(Tx.T("The installer has no icon in it.")))
         using (var bytes = new MemoryStream())
         {
             ico.CopyTo(bytes);
@@ -558,10 +558,10 @@ internal static class GameInstall
         log($"the game: {GameExe}, {MenuFile}, {Specials.Length} special track(s) ({cars} cars), Track select's {trackCount} tracks ({grid.Count} cars in the car grid), {sharedCount} shared track(s), {voices} voiced lines");
 
         // ---- 5. the updater
-        progress(0.99, "Setting up the updates");
+        progress(0.99, Tx.T("Setting up the updates"));
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
                        music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn);
-        progress(1, "Installed");
+        progress(1, Tx.T("Installed"));
     }
 
     // (a race's laps: the menu's, for a special whose race file names none -- the Temple of Bú's names its own five, RaceTrackIsland.RaceLaps,
@@ -876,7 +876,7 @@ internal static class GameInstall
         var pe = BitConverter.ToInt32(buffer);
         file.Position = pe;
         file.ReadExactly(buffer);
-        if (buffer[0] != 'P' || buffer[1] != 'E' || buffer[2] != 0 || buffer[3] != 0) throw new InvalidDataException($"{Path.GetFileName(path)} isn't a Windows program.");
+        if (buffer[0] != 'P' || buffer[1] != 'E' || buffer[2] != 0 || buffer[3] != 0) throw new InvalidDataException(Tx.F("{0} isn't a Windows program.", Path.GetFileName(path)));
         var subsystem = pe + 4 + 20 + 68;
         file.Position = subsystem;
         var value = file.ReadByte() | file.ReadByte() << 8;
@@ -893,11 +893,11 @@ internal static class GameInstall
         const int width = 640, height = 480;
         var screen = Path.Combine(target, "SCREEN.HQR");
         var palette = HqrArchive.Open(Path.Combine(target, "RESS.HQR")).Read(0);
-        if (palette.Length < 768 || !File.Exists(screen)) throw new InvalidDataException("LBA2's RESS.HQR has no palette, or there is no SCREEN.HQR.");
-        using var png = typeof(GameInstall).Assembly.GetManifestResourceStream("art/menu.png") ?? throw new InvalidDataException("The installer has no menu picture in it.");
+        if (palette.Length < 768 || !File.Exists(screen)) throw new InvalidDataException(Tx.T("LBA2's RESS.HQR has no palette, or there is no SCREEN.HQR."));
+        using var png = typeof(GameInstall).Assembly.GetManifestResourceStream("art/menu.png") ?? throw new InvalidDataException(Tx.T("The installer has no menu picture in it."));
         var frame = System.Windows.Media.Imaging.BitmapFrame.Create(png, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-        if (bgra.PixelWidth != width || bgra.PixelHeight != height) throw new InvalidDataException("The menu picture isn't 640x480.");
+        if (bgra.PixelWidth != width || bgra.PixelHeight != height) throw new InvalidDataException(Tx.T("The menu picture isn't 640x480."));
         var pixels = new byte[width * height * 4];
         bgra.CopyPixels(pixels, width * 4, 0);
         var error = new float[(width + 2) * 2 * 3];

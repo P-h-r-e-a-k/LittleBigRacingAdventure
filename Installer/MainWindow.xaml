@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Little Big Racing Adventure - Setup" Width="760" Height="575" MinWidth="620" MinHeight="565"
         WindowStartupLocation="CenterScreen" Background="#0E1424" Foreground="#EEF1F7" FontFamily="Segoe UI" FontSize="13">
+    <!-- the words are put in by MainWindow.xaml.cs (Words), in the language chosen at the top right: Tx -->
     <Grid Margin="22,16,22,18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -11,21 +12,36 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0">
-            <!-- The title on one line, one height: Racing alone gold and italic, glowing -->
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Little Big " FontSize="28" FontWeight="Black" Foreground="#C8D2E6"/>
-                <TextBlock Text="Racing" FontSize="28" FontWeight="Black" FontStyle="Italic" Foreground="{StaticResource Gold}">
-                    <TextBlock.Effect><DropShadowEffect Color="#FF5A1A" BlurRadius="18" ShadowDepth="0" Opacity="0.7"/></TextBlock.Effect>
-                </TextBlock>
-                <TextBlock Text=" Adventure" FontSize="28" FontWeight="Black" Foreground="#C8D2E6"/>
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <!-- the title on one line, one height: Racing alone gold and italic, glowing -->
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Little Big " FontSize="28" FontWeight="Black" Foreground="#C8D2E6"/>
+                    <TextBlock Text="Racing" FontSize="28" FontWeight="Black" FontStyle="Italic" Foreground="{StaticResource Gold}">
+                        <TextBlock.Effect><DropShadowEffect Color="#FF5A1A" BlurRadius="18" ShadowDepth="0" Opacity="0.7"/></TextBlock.Effect>
+                    </TextBlock>
+                    <TextBlock Text=" Adventure" FontSize="28" FontWeight="Black" Foreground="#C8D2E6"/>
+                </StackPanel>
+                <TextBlock x:Name="Intro" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#B4BED2"/>
             </StackPanel>
-            <TextBlock TextWrapping="Wrap" Margin="0,6,0,0" Foreground="#B4BED2">
-                Kart races and a story across the islands of Little Big Adventure 2, on LBA2's engine. The game is made from your own copies of
-                Little Big Adventure and Little Big Adventure 2: choose their folders and a folder to install into. Their files are copied,
-                never changed.
-            </TextBlock>
-        </StackPanel>
+            <!-- the setup's language: a globe and the language's own name; its list drops down below it -->
+            <Button x:Name="LanguageButton" Grid.Column="1" VerticalAlignment="Top" Margin="12,4,0,0" Padding="9,3" BorderBrush="{StaticResource Edge}" Click="LanguageButton_Click">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource Gold}"/>
+                    <TextBlock x:Name="LanguageShown" VerticalAlignment="Center"/>
+                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" VerticalAlignment="Center" Margin="7,1,0,0" Opacity="0.8"/>
+                </StackPanel>
+            </Button>
+            <Popup x:Name="LanguagePopup" PlacementTarget="{Binding ElementName=LanguageButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="3" Padding="3" Margin="0,3,0,0" MinWidth="{Binding ActualWidth, ElementName=LanguageButton}">
+                    <StackPanel x:Name="LanguageList"/>
+                </Border>
+            </Popup>
+        </Grid>
         <Grid Grid.Row="1" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="170"/>
@@ -41,30 +57,30 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <TextBlock Grid.Row="0" Text="Little Big Adventure" VerticalAlignment="Center"/>
-            <TextBox x:Name="Lba1Box" Grid.Row="0" Grid.Column="1" Margin="0,4" ToolTip="The folder with LBA1's SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR"/>
-            <Button Grid.Row="0" Grid.Column="2" Content="Browse…" Margin="8,4,0,4" Click="Browse_Click" Tag="Lba1Box"/>
+            <TextBox x:Name="Lba1Box" Grid.Row="0" Grid.Column="1" Margin="0,4"/>
+            <Button x:Name="Browse1" Grid.Row="0" Grid.Column="2" Margin="8,4,0,4" Click="Browse_Click" Tag="Lba1Box"/>
             <TextBlock Grid.Row="1" Text="Little Big Adventure 2" VerticalAlignment="Center"/>
-            <TextBox x:Name="Lba2Box" Grid.Row="1" Grid.Column="1" Margin="0,4" ToolTip="The folder with LBA2's RESS.HQR, SCENE.HQR and BODY.HQR"/>
-            <Button Grid.Row="1" Grid.Column="2" Content="Browse…" Margin="8,4,0,4" Click="Browse_Click" Tag="Lba2Box"/>
-            <TextBlock Grid.Row="2" Text="Install into" VerticalAlignment="Center"/>
+            <TextBox x:Name="Lba2Box" Grid.Row="1" Grid.Column="1" Margin="0,4"/>
+            <Button x:Name="Browse2" Grid.Row="1" Grid.Column="2" Margin="8,4,0,4" Click="Browse_Click" Tag="Lba2Box"/>
+            <TextBlock x:Name="TargetLabel" Grid.Row="2" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <TextBox x:Name="TargetBox" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
-            <Button Grid.Row="2" Grid.Column="2" Content="Browse…" Margin="8,4,0,4" Click="Browse_Click" Tag="TargetBox"/>
+            <Button x:Name="Browse3" Grid.Row="2" Grid.Column="2" Margin="8,4,0,4" Click="Browse_Click" Tag="TargetBox"/>
             <!-- the languages whose voices are got (VoicePacks: one download each), and the one the game starts in: filled in by MainWindow.xaml.cs -->
-            <TextBlock Grid.Row="3" Text="Languages" VerticalAlignment="Top" Margin="0,12,0,0"/>
+            <TextBlock x:Name="LanguagesLabel" Grid.Row="3" VerticalAlignment="Top" Margin="0,12,0,0" TextWrapping="Wrap"/>
             <WrapPanel x:Name="LanguageBoxes" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0"/>
-            <TextBlock Grid.Row="4" Text="Play in" VerticalAlignment="Top" Margin="0,8,0,0"/>
+            <TextBlock x:Name="PlayInLabel" Grid.Row="4" VerticalAlignment="Top" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <WrapPanel x:Name="PlayInButtons" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0"/>
             <TextBlock x:Name="LanguageNote" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Foreground="#8F9AB2" TextWrapping="Wrap"/>
         </Grid>
         <StackPanel Grid.Row="2" Margin="0,12,0,8">
-            <CheckBox x:Name="ShortcutBox" Content="Put a shortcut on the desktop" IsChecked="True" Foreground="#EEF1F7"/>
+            <CheckBox x:Name="ShortcutBox" IsChecked="True" Foreground="#EEF1F7"/>
             <ProgressBar x:Name="Progress" Height="10" Margin="0,10,0,0" Minimum="0" Maximum="1" Foreground="{StaticResource Accent}" Background="{StaticResource Panel}" BorderBrush="{StaticResource Edge}"/>
             <TextBlock x:Name="Status" Margin="0,6,0,0" Foreground="#B4BED2" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="PlayButton" Content="Play" Margin="0,0,10,0" Click="Play_Click" IsEnabled="False"/>
-            <Button x:Name="InstallButton" Content="Install" Click="Install_Click" Background="{StaticResource AccentDark}"/>
-            <Button Content="Close" Margin="10,0,0,0" Click="Close_Click"/>
+            <Button x:Name="PlayButton" Margin="0,0,10,0" Click="Play_Click" IsEnabled="False"/>
+            <Button x:Name="InstallButton" Click="Install_Click" Background="{StaticResource AccentDark}"/>
+            <Button x:Name="CloseButton" Margin="10,0,0,0" Click="Close_Click"/>
         </StackPanel>
     </Grid>
 </Window>

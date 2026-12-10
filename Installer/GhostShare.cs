@@ -66,7 +66,7 @@ internal static class GhostShare
         var owner = Owner();
         if (mine.Count == 0)
         {
-            MessageBox.Show(owner, "You have no ghosts to share yet: drive a time trial, and your best lap of each track becomes your ghost.", GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            AskBox.Tell(owner, Tx.T("You have no ghosts to share yet: drive a time trial, and your best lap of each track becomes your ghost."));
             owner.Close();
             return 0;
         }
@@ -80,7 +80,7 @@ internal static class GhostShare
 
         var save = new SaveFileDialog
         {
-            Title = "Save your ghosts", Filter = "Zip file (*.zip)|*.zip", FileName = $"LBRA ghosts - {Safe(name)}.zip",
+            Title = Tx.T("Save your ghosts"), Filter = Tx.T("Zip file") + " (*.zip)|*.zip", FileName = Tx.F("LBRA ghosts - {0}", Safe(name)) + ".zip",
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
         };
         if (save.ShowDialog(owner) != true) { owner.Close(); return 0; }
@@ -109,13 +109,14 @@ internal static class GhostShare
             }
             var readme = zip.CreateEntry("README.txt");
             using (var w = new StreamWriter(readme.Open(), new UTF8Encoding(false)))
-                w.Write($"{name}'s ghosts for {GameInstall.Title}: their best lap of {mine.Count} track(s).\r\n\r\n" +
-                        "To race them: in the game, choose a track, Time trial, then \"Other people's ghosts\" and \"Import ghosts...\", and pick this zip.\r\n" +
-                        $"They are then listed under {name} on that page.\r\n\r\n" + string.Join("\r\n", tracks.OrderBy(t => t)) + "\r\n");
+                w.Write((mine.Count == 1 ? Tx.F("{0}'s ghosts for {1}: their best lap of 1 track.", name, GameInstall.Title)
+                                         : Tx.F("{0}'s ghosts for {1}: their best lap of {2} tracks.", name, GameInstall.Title, mine.Count)) + "\r\n\r\n" +
+                        Tx.T("To race them: in the game, choose a track, Time trial, then \"Other people's ghosts\" and \"Import ghosts...\", and pick this zip.") + "\r\n" +
+                        Tx.F("They are then listed under {0} on that page.", name) + "\r\n\r\n" + string.Join("\r\n", tracks.OrderBy(t => t)) + "\r\n");
         }
         File.Move(save.FileName + ".tmp", save.FileName, true);
-        MessageBox.Show(owner, $"{mine.Count} ghost(s) saved to\n{save.FileName}\n\nSend that file to a friend: they import it from the game's \"Other people's ghosts\" page.",
-            GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Information);
+        AskBox.Tell(owner, (mine.Count == 1 ? Tx.T("1 ghost saved to") : Tx.F("{0} ghosts saved to", mine.Count)) + "\n" + save.FileName + "\n\n" +
+                           Tx.T("Send that file to a friend: they import it from the game's \"Other people's ghosts\" page."));
         try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{save.FileName}\""); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }
         owner.Close();
         return 0;
@@ -136,7 +137,7 @@ internal static class GhostShare
         {
             var open = new OpenFileDialog
             {
-                Title = "Import ghosts", Filter = "Ghosts (*.zip, *.ghost)|*.zip;*.ghost", Multiselect = true,
+                Title = Tx.T("Import ghosts"), Filter = Tx.T("Ghosts") + " (*.zip, *.ghost)|*.zip;*.ghost", Multiselect = true,
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
             };
             if (open.ShowDialog(owner) != true) { owner.Close(); return 0; }
@@ -174,12 +175,14 @@ internal static class GhostShare
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { refused++; }
         var whose = got.Select(g => g.Driver).Distinct().ToList();
-        var text = got.Count == 0 ? "No ghosts were found in what you chose."
-            : $"{got.Count} ghost(s) installed{(whose.Count > 0 ? $" from {string.Join(", ", whose)}" : "")}:\n{string.Join("\n", got.Select(g => g.Track).Distinct().OrderBy(t => t))}\n\n" +
-              "Choose one in the game: a track, Time trial, \"Other people's ghosts\".";
-        if (refused > 0) text += $"\n\n{refused} file(s) weren't ghosts and were left out.";
+        var text = got.Count == 0 ? Tx.T("No ghosts were found in what you chose.")
+            : (got.Count == 1 ? Tx.F("1 ghost installed, from {0}:", string.Join(", ", whose)) : Tx.F("{0} ghosts installed, from {1}:", got.Count, string.Join(", ", whose))) +
+              $"\n{string.Join("\n", got.Select(g => g.Track).Distinct().OrderBy(t => t))}\n\n" +
+              Tx.T("Choose one in the game: a track, Time trial, \"Other people's ghosts\".");
+        if (refused > 0) text += "\n\n" + (refused == 1 ? Tx.T("1 file wasn't a ghost and was left out.") : Tx.F("{0} files weren't ghosts and were left out.", refused));
         if (quiet) File.WriteAllText(Path.Combine(ghosts, "..", "ghost_import.log"), text + "\n", new UTF8Encoding(false));
-        else MessageBox.Show(owner, text, GameInstall.Title, MessageBoxButton.OK, got.Count > 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        else if (got.Count > 0) AskBox.Tell(owner, text);
+        else AskBox.TellWarning(owner, text);
         owner.Close();
         return 0;
     }
@@ -193,22 +196,23 @@ internal sealed class ShareWindow : Window
 
     public ShareWindow(string name, int count)
     {
-        UpdateLook.Dress(this, $"{GameInstall.Title} - Share my ghosts");
+        UpdateLook.Dress(this, $"{GameInstall.Title} - {Tx.T("Share my ghosts")}");
         Topmost = true;
         var root = new StackPanel { Margin = new Thickness(22, 16, 22, 18), Width = 520 };
         root.Children.Add(UpdateLook.Header());
         root.Children.Add(new TextBlock
         {
-            Text = $"Your {count} ghost(s) -- your best lap of each track -- go into one zip file to send to a friend. They are shown under your name.",
+            Text = count == 1 ? Tx.T("Your ghost -- your best lap of a track -- goes into a zip file to send to a friend. It is shown under your name.")
+                              : Tx.F("Your {0} ghosts -- your best lap of each track -- go into one zip file to send to a friend. They are shown under your name.", count),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0),
         });
-        root.Children.Add(new TextBlock { Text = "Your name", Margin = new Thickness(0, 12, 0, 4), Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0xBE, 0xD2)) });
+        root.Children.Add(new TextBlock { Text = Tx.T("Your name"), Margin = new Thickness(0, 12, 0, 4), Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0xBE, 0xD2)) });
         _name = new TextBox { Text = name, MaxLength = 24, Padding = new Thickness(4) };
         root.Children.Add(_name);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        var ok = new Button { Content = "Save the zip...", Background = UpdateLook.Brush("AccentDark"), IsDefault = true, MinWidth = 120 };
+        var ok = new Button { Content = Tx.T("Save the zip..."), Background = UpdateLook.Brush("AccentDark"), IsDefault = true, MinWidth = 120 };
         ok.Click += (_, _) => { if (PlayerName.Length > 0) DialogResult = true; else _name.Focus(); };
-        var cancel = new Button { Content = "Cancel", Margin = new Thickness(10, 0, 0, 0), IsCancel = true, MinWidth = 90 };
+        var cancel = new Button { Content = Tx.T("Cancel"), Margin = new Thickness(10, 0, 0, 0), IsCancel = true, MinWidth = 90 };
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
         root.Children.Add(buttons);

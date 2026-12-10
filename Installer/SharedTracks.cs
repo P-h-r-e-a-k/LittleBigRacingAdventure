@@ -115,7 +115,7 @@ internal static class SharedTracks
             using (var ext = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + RaceTrackShare.Extension)) ext.SetValue("", kind);
             using (var type = Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + kind))
             {
-                type.SetValue("", "Little Big Racing Adventure shared track");
+                type.SetValue("", Tx.F("{0} shared track", GameInstall.Title));
                 using (var icon = type.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{Path.Combine(full, "LBRA.exe")}\",0");
                 using (var command = type.CreateSubKey(@"shell\open\command")) command.SetValue("", $"\"{setup}\" --open-track \"%1\" \"{full}\"");
             }
@@ -153,7 +153,7 @@ internal static class SharedTracks
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"The track can't be added: {e.Message}", GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            AskBox.TellWarning(null, Tx.F("The track can't be added: {0}", e.Message));
             return 1;
         }
         return await Manage(installDir);
@@ -201,21 +201,21 @@ internal sealed class SharedTracksWindow : Window
     private readonly string installDir;
     private readonly ListBox list = new() { Height = 190, Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock said = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0xBE, 0xD2)) };
-    private readonly Button build = new() { Content = "Build them into the game", MinWidth = 180, IsDefault = true, IsEnabled = false };
-    private readonly Button remove = new() { Content = "Take out", MinWidth = 90, Margin = new Thickness(10, 0, 0, 0), IsEnabled = false };
+    private readonly Button build = new() { Content = Tx.T("Build them into the game"), MinWidth = 180, IsDefault = true, IsEnabled = false };
+    private readonly Button remove = new() { Content = Tx.T("Take out"), MinWidth = 90, Margin = new Thickness(10, 0, 0, 0), IsEnabled = false };
     private bool changed;
 
     public SharedTracksWindow(string installDir)
     {
         this.installDir = installDir;
-        UpdateLook.Dress(this, $"{GameInstall.Title} - Shared tracks");
+        UpdateLook.Dress(this, $"{GameInstall.Title} - {Tx.T("Shared tracks")}");
         Topmost = true;
         var root = new StackPanel { Margin = new Thickness(22, 16, 22, 18), Width = 560 };
         root.Children.Add(UpdateLook.Header());
         root.Children.Add(new TextBlock
         {
-            Text = "Tracks you make here (Make a track...), or a friend's .lbrtrack file (made here, or in LBA Assembler with \"Share for LBRA\"). The game builds each one from your own " +
-                   "copy of LBA2, on a copy of its island, and lists it under Racing > Shared tracks. To race a friend online, both of you add the same tracks.",
+            Text = Tx.T("Tracks you make here (Make a track...), or a friend's .lbrtrack file (made here, or in LBA Assembler with \"Share for LBRA\"). The game builds each one from your own " +
+                        "copy of LBA2, on a copy of its island, and lists it under Racing > Shared tracks. To race a friend online, both of you add the same tracks."),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0),
         });
         // (in the window's dark look, not a list box's white)
@@ -225,11 +225,11 @@ internal sealed class SharedTracksWindow : Window
         root.Children.Add(list);
         root.Children.Add(said);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
-        var add = new Button { Content = "Add a track file...", MinWidth = 140, Background = UpdateLook.Brush("AccentDark") };
+        var add = new Button { Content = Tx.T("Add a track file..."), MinWidth = 140, Background = UpdateLook.Brush("AccentDark") };
         add.Click += (_, _) => Add();
         remove.Click += (_, _) => Remove();
         // (a track of your own, made here: the user, 2026-11-04 -- no LBA Assembler needed)
-        var make = new Button { Content = "Make a track...", MinWidth = 120, Margin = new Thickness(0, 0, 10, 0), Background = UpdateLook.Brush("AccentDark") };
+        var make = new Button { Content = Tx.T("Make a track..."), MinWidth = 120, Margin = new Thickness(0, 0, 10, 0), Background = UpdateLook.Brush("AccentDark") };
         make.Click += (_, _) => Make();
         row.Children.Add(make);
         row.Children.Add(add);
@@ -237,7 +237,7 @@ internal sealed class SharedTracksWindow : Window
         root.Children.Add(row);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
         build.Click += (_, _) => DialogResult = true;
-        var close = new Button { Content = "Close", Margin = new Thickness(10, 0, 0, 0), IsCancel = true, MinWidth = 90 };
+        var close = new Button { Content = Tx.T("Close"), Margin = new Thickness(10, 0, 0, 0), IsCancel = true, MinWidth = 90 };
         buttons.Children.Add(build);
         buttons.Children.Add(close);
         root.Children.Add(buttons);
@@ -253,21 +253,21 @@ internal sealed class SharedTracksWindow : Window
         foreach (var e in entries)
         {
             var name = Path.GetFileName(e.File);
-            var text = e.Track is { } t ? $"{t.Name}  --  on {t.Island.Shown}" : $"{name}  --  can't be raced: {e.Problem}";
+            var text = e.Track is { } t ? $"{t.Name}  --  " + Tx.F("on {0}", Tx.T(t.Island.Shown)) : $"{name}  --  " + Tx.F("can't be raced: {0}", e.Problem);
             var item = new ListBoxItem { Content = text, Tag = e.File, ToolTip = e.File };
             list.Items.Add(item);
             if (select is not null && string.Equals(e.File, select, StringComparison.OrdinalIgnoreCase)) list.SelectedItem = item;
         }
-        if (entries.Count == 0) list.Items.Add(new ListBoxItem { Content = "No shared tracks yet: add a .lbrtrack file.", IsEnabled = false });
+        if (entries.Count == 0) list.Items.Add(new ListBoxItem { Content = Tx.T("No shared tracks yet: add a .lbrtrack file."), IsEnabled = false });
         build.IsEnabled = changed || SharedTracks.Changed(installDir);
-        if (!changed) said.Text ="Add or take out tracks, then build them into the game: it closes, is built again with them (a few minutes) and starts again.";
+        if (!changed) said.Text = Tx.T("Add or take out tracks, then build them into the game: it closes, is built again with them (a few minutes) and starts again.");
     }
 
     private void Add()
     {
         var open = new OpenFileDialog
         {
-            Title = "Add a shared track", Filter = "Shared tracks (*.lbrtrack)|*.lbrtrack", Multiselect = true,
+            Title = Tx.T("Add a shared track"), Filter = Tx.T("Shared tracks") + " (*.lbrtrack)|*.lbrtrack", Multiselect = true,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
         };
         if (open.ShowDialog(this) != true) return;
@@ -293,22 +293,22 @@ internal sealed class SharedTracksWindow : Window
         }
         if (added.Count > 0) changed = true;
         Refresh(last);
-        said.Text = (added.Count > 0 ? $"Added: {string.Join(", ", added)}. Build them into the game to race them." : "Nothing was added.") +
+        said.Text = (added.Count > 0 ? Tx.F("Added: {0}. Build them into the game to race them.", string.Join(", ", added)) : Tx.T("Nothing was added.")) +
                     (refused.Count > 0 ? "\n" + string.Join("\n", refused) : "");
     }
 
     private void Remove()
     {
         if (list.SelectedItem is not ListBoxItem { Tag: string file }) return;
-        if (MessageBox.Show(this, $"Take {Path.GetFileName(file)} out of the game's shared tracks?", Title, MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (AskBox.Ask(this, Tx.F("Take {0} out of the game's shared tracks?", Path.GetFileName(file)), Tx.T("Take out"), Tx.T("Cancel")) != 0) return;
         try
         {
             File.Delete(file);
             changed = true;
             Refresh();
-            said.Text = $"{Path.GetFileName(file)} taken out. Build them into the game to have it gone from there.";
+            said.Text = Tx.F("{0} taken out. Build them into the game to have it gone from there.", Path.GetFileName(file));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { said.Text = $"It couldn't be taken out: {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { said.Text = Tx.F("It couldn't be taken out: {0}", e.Message); }
     }
 
     // Make a track...: the track maker (TrackMaker.cs); a track saved there is in the folder, ready to build
@@ -321,7 +321,7 @@ internal sealed class SharedTracksWindow : Window
         if (saved is null) return;
         changed = true;
         Refresh(saved);
-        said.Text = $"Your track is saved as {Path.GetFileName(saved)}. Build them into the game to race it -- and send the file to friends to race them on it.";
+        said.Text = Tx.F("Your track is saved as {0}. Build them into the game to race it -- and send the file to friends to race them on it.", Path.GetFileName(saved));
     }
 
     private static bool SameBytes(string a, string b) => new FileInfo(a).Length == new FileInfo(b).Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));

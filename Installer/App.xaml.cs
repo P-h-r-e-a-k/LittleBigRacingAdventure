@@ -12,6 +12,10 @@ public partial class App : Application
     // a small progress window (Updater.cs).
     protected override async void OnStartup(StartupEventArgs e)
     {
+        // (the setup's language: the game's when the game started it, else the one the install in the folder given plays in, else Windows'
+        // own -- Tx; the track maker's checks and a shared track's problems in it too)
+        Tx.Start(e.Args is [var verb, var folder, ..] && verb.StartsWith("--") ? folder : null);
+        LBAAssembler.Terrain.TrackWords.Translate = Tx.T;
         // (--install <LBA1> <LBA2> <folder> [<LBA1 music folder> [<LBA2 menu music folder>]]: as the setup window's questions choose them;
         // "" for none. [--languages EN,SP] the voices to get, [--game-language SP] the one the game starts in: by default as installed
         // before, else Windows' own language -- VoicePacks)

@@ -491,8 +491,10 @@ internal static class Updater
         {
             var gone = !GameInstall.IsLba1Folder(lba1) ? $"Little Big Adventure's folder ({(lba1.Length > 0 ? lba1 : "not recorded")})" : $"Little Big Adventure 2's folder ({(lba2.Length > 0 ? lba2 : "not recorded")})";
             L($"{gone} isn't there any more: the setup window instead");
-            MessageBox.Show($"A new version of {GameInstall.Title} is ready, but {gone} isn't there any more: the game is made from it.\n\nChoose the folders, then Install. Your saves and settings are kept.",
-                GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            var shown = !GameInstall.IsLba1Folder(lba1) ? Tx.F("Little Big Adventure's folder ({0})", lba1.Length > 0 ? lba1 : Tx.T("not recorded"))
+                                                        : Tx.F("Little Big Adventure 2's folder ({0})", lba2.Length > 0 ? lba2 : Tx.T("not recorded"));
+            AskBox.Tell(null, Tx.F("A new version of {0} is ready, but {1} isn't there any more: the game is made from it.", GameInstall.Title, shown) + "\n\n" +
+                              Tx.T("Choose the folders, then Install. Your saves and settings are kept."));
             return (0, new MainWindow(GameInstall.IsLba1Folder(lba1) ? lba1 : null, GameInstall.IsLba2Folder(lba2) ? lba2 : null, installDir, pending));
         }
         var window = new UpdateProgressWindow(sharedTracks);
@@ -507,12 +509,12 @@ internal static class Updater
             while (exes.Any(Running))
             {
                 if (!waited) { L("waiting for the game to close"); waited = true; }
-                window.Report(0, "Waiting for the game to close...");
+                window.Report(0, Tx.T("Waiting for the game to close..."));
                 await Task.Delay(1000);
             }
             // (an update builds the game again from the first files on: one that stops half way left the game's original files under what the last build had written
             // -- a player's game on 2026-11-01, "cannot start", body 949 of the 470 in the original BODY.HQR. So the game as it was is kept until the new one is whole)
-            window.Report(0, "Keeping a copy of the game...");
+            window.Report(0, Tx.T("Keeping a copy of the game..."));
             kept = await Task.Run(() => KeepGame(installDir, before, L));
             var lines = new List<string>();
             var failTest = Environment.GetEnvironmentVariable(FailVariable) == "1";
@@ -540,14 +542,14 @@ internal static class Updater
                 // (not tried again until there is a newer version: the same update would stop the same way, at every launch)
                 if (info is not null) { info.Rejected = pending ?? info.Rejected; info.Pending = null; Save(installDir, info); }
                 Status(installDir, "An update failed, so the game stayed as it was.");
-                MessageBox.Show($"The update failed: {e.Message}\n\nYour game is back as it was, and your saves and settings are kept. If you can, please send the file Update\\{LogFile} to whoever gave you the game.",
-                    GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                AskBox.TellWarning(null, Tx.F("The update failed: {0}", e.Message) + "\n\n" +
+                    Tx.F("Your game is back as it was, and your saves and settings are kept. If you can, please send the file {0} to whoever gave you the game.", $"Update\\{LogFile}"));
                 return (1, null);
             }
-            MessageBox.Show($"The update failed: {e.Message}\n\nThe setup window opens to install the game again. Your saves and settings are kept.", GameInstall.Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            AskBox.TellWarning(null, Tx.F("The update failed: {0}", e.Message) + "\n\n" + Tx.T("The setup window opens to install the game again. Your saves and settings are kept."));
             return (1, new MainWindow(lba1, lba2, installDir, pending));
         }
-        window.Report(1, "Updated. Starting the game...");
+        window.Report(1, Tx.T("Updated. Starting the game..."));
         var game = Path.Combine(installDir, GameInstall.GameExe);
         if (Environment.GetEnvironmentVariable(NoRelaunchVariable) == "1") L($"the game not started again ({NoRelaunchVariable}=1): would start {game}");
         else

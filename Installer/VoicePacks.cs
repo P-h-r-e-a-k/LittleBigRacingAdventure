@@ -122,6 +122,9 @@ internal static class VoicePacks
 
     public static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / (double)(1 << 20):0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
+    // (as the window shows it: in the setup's language, "12 Mo" in French -- Size is the log's)
+    public static string ShownSize(long bytes) => bytes >= 1 << 20 ? Tx.F("{0:0} MB", bytes / (double)(1 << 20)) : Tx.F("{0} KB", Math.Max(1, bytes / 1024));
+
     // The packs of `codes`, as files: got as the top of this file says. `progress` 0..1 over them all.
     public static List<string> Fetch(string installDir, IReadOnlyList<string> codes, Action<double, string> progress, Action<string> log)
     {
@@ -148,7 +151,8 @@ internal static class VoicePacks
         {
             var name = Find(pack.Code)?.English ?? pack.Code;
             var kept = Path.Combine(cache, pack.File);
-            void Report(long done) => progress((before + done) / (double)total, $"The {name} voices: {Size(done)} of {Size(pack.Bytes)}");
+            var native = Find(pack.Code)?.Native ?? pack.Code;
+            void Report(long done) => progress((before + done) / (double)total, Tx.F("Voices ({0}): {1} of {2}", native, ShownSize(done), ShownSize(pack.Bytes)));
             Report(0);
             if (Matches(kept, pack)) { log($"voices: {name}: {pack.File} kept from before, the same"); got.Add(kept); before += pack.Bytes; continue; }
             // (beside the setup)
@@ -186,7 +190,7 @@ internal static class VoicePacks
             else log($"voices: {name}: WARNING: not got -- its new lines are shown, not spoken. Install again later to get them.");
             before += pack.Bytes;
         }
-        progress(1, "Voices got");
+        progress(1, Tx.T("Voices ready"));
         return got;
     }
 
