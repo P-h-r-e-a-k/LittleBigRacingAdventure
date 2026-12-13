@@ -457,8 +457,14 @@ internal static class GameInstall
         var storyDir = Path.Combine(target, StoryFolder);
         if (Directory.Exists(storyDir)) Directory.Delete(storyDir, true);
         Directory.CreateDirectory(storyDir);
-        Setup().WriteStorySet(Path.Combine(storyDir, "story.txt"), info,
+        // (the home bed's duvet: its fold= and cover= lines, as LBA Assembler's own story set has them -- RaceTrackService.CarFileWriter. Without
+        // them the duvet never folds back and is drawn under Twinsen: the user, 2026-12-13, "Twinsen under the duvet doesn't work")
+        var storySetup = Setup();
+        storySetup.DuvetKeys = LBAAssembler.Terrain.Citadel.HouseDuvet.Keys(target);
+        storySetup.WriteStorySet(Path.Combine(storyDir, "story.txt"), info,
             extra: island => StoryUnlocks.Where(u => u.Island == island).Select(u => $"{u.Key}={u.Id}"));
+        if (!File.ReadLines(Path.Combine(storyDir, "story.txt")).Any(l => l.StartsWith("cover=")))
+            log("Story Mode: WARNING: the home bed's duvet has no cover= line in story.txt -- it will be drawn under Twinsen");
         foreach (var written in Directory.GetFiles(storyDir, "*.txt")) StoryRelative(written, target);
         log($"Story Mode: {Directory.GetFiles(storyDir, "racecar_track*.txt").Length} tracks in its set, behind the code {StoryCode}; " +
             $"cars won there: {string.Join(", ", StoryUnlocks.Select(u => $"{u.Id} ({u.Island}, {u.Key})"))}");
