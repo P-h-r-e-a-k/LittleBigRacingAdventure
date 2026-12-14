@@ -461,6 +461,15 @@ internal static class GameInstall
         // them the duvet never folds back and is drawn under Twinsen: the user, 2026-12-13, "Twinsen under the duvet doesn't work")
         var storySetup = Setup();
         storySetup.DuvetKeys = LBAAssembler.Terrain.Citadel.HouseDuvet.Keys(target);
+        // (and the rest of what LBA Assembler's own story set has from the built game -- RaceTrackService.CarFileWriter: the Francos'
+        // lifts' grates going down with their plates (follow_decor=), Twinsen's plain greetings on Citadel (opener_plain=), and whom he
+        // never opens to on the Elevator Platform (God on his cloud). Missing here, the update test of 2026-12-14's afternoon release
+        // had the grates staying up as the lifts went down)
+        storySetup.TunnelGrateKeys = LBAAssembler.Terrain.RaceTrackStory.TunnelGrateKeys(target);
+        storySetup.PlainGreetingKeys = LBAAssembler.Terrain.RaceTrackStory.OpenerPlainKeys(target);
+        storySetup.QuietKeys = LBAAssembler.Terrain.RaceTrackStory.OpenerQuietKeys(target);
+        log($"Story Mode: the Francos' lifts' grates: {(storySetup.TunnelGrateKeys is { } grateLines ? grateLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0)} follow_decor= lines; " +
+            $"Twinsen's plain greetings: {(storySetup.PlainGreetingKeys is null ? "none" : "written")}; the quiet ones: {(storySetup.QuietKeys is null ? "none" : "written")}");
         storySetup.WriteStorySet(Path.Combine(storyDir, "story.txt"), info,
             extra: island => StoryUnlocks.Where(u => u.Island == island).Select(u => $"{u.Key}={u.Id}"));
         if (!File.ReadLines(Path.Combine(storyDir, "story.txt")).Any(l => l.StartsWith("cover=")))
