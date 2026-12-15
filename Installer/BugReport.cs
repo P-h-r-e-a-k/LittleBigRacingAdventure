@@ -260,6 +260,10 @@ internal static class BugReport
         var signature = kind == "manual" ? (note is { Length: > 0 } ? Scrub(note, installDir) : "reported by a player") : Signature(log, "the game stopped unexpectedly, no error logged");
         if (signature.Length > 110) signature = signature[..110];
         var logs = new List<(string Name, string Text)> { ("adeline.log", log) };
+        // (what the install's check found in the game it made -- setup.log's lines of it: a character drawn as nothing, a car missing -- the
+        // user, 2026-12-15, of two such reports with no logs)
+        var check = string.Join('\n', Read(Path.Combine(installDir, "setup.log")).Split('\n').Select(l => l.Trim()).Where(LBAAssembler.Terrain.BuildCheck.IsCheckLine));
+        if (check.Length > 0) logs.Add(("setup.log: the install's check", Scrub(check, installDir)));
         // (asked for: what went wrong may have been in the run before)
         if (kind == "manual") logs.Add(("adeline.prev.log", Scrub(Read(Path.Combine(user, "adeline.prev.log")), installDir)));
         return await Deliver(installDir, kind, signature, note, logs);

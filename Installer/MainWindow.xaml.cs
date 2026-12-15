@@ -238,11 +238,14 @@ public partial class MainWindow : Window
         var shortcut = ShortcutBox.IsChecked == true;
         try
         {
-            try { await Task.Run(() => GameInstall.Run(lba1, lba2, target, Report, Log, source, music, music2, languages, playIn)); }
+            var problems = 0;
+            try { problems = await Task.Run(() => GameInstall.Run(lba1, lba2, target, Report, Log, source, music, music2, languages, playIn)); }
             finally { try { Directory.CreateDirectory(target); File.WriteAllLines(Path.Combine(target, "setup.log"), lines); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
             if (shortcut) { try { Shortcut.Desktop(Path.Combine(target, GameInstall.GameExe), GameInstall.Title, Path.Combine(target, GameInstall.IconFile)); Log("a shortcut on the desktop"); } catch (Exception error) { Log("no shortcut: " + error.Message); } }
             Say(() => Tx.T("Installed. Ready, steady, go!"));
             PlayButton.IsEnabled = true;
+            // (what the build's check couldn't mend: said, setup.log naming it)
+            if (problems > 0) AskBox.TellWarning(this, GameInstall.ProblemsLeft(problems, target));
             // (installed: Install stays greyed -- a second press installed it all again; a failed install can be tried again)
             installed = true;
         }

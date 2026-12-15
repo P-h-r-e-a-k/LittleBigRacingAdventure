@@ -16,6 +16,12 @@ namespace LBRAInstaller;
 //      (tracks\), the cars to choose from -- the specials' car page's (car=) and Track select's car grid's, every car (gridcar=) -- and the
 //      menu (RACEGAME.TXT), and portable.txt (its saves and settings beside it);
 //   5. the updater: this setup copied to Update\, what it installed from in Update\install.json (Updater.Record).
+// What the build made from the player's own files is checked as the game will use it (LBA Assembler's BuildCheck: the build's own check,
+// its "CHECK:" lines in setup.log, and here the race files' and the menu's bodies and animations); Run returns how many problems it
+// couldn't mend, for the window to say so (the user, 2026-12-15: "I've had a report of the hairdryer salesman being invisible, but still
+// responding if Twinsen talks to him. This is possibly related to the report we had a while ago of the tractor not appearing on Polar
+// Island, we should update the installer to detect if something isn't correctly created from the source data to prevent these issues,
+// unfortunately I don't have log files for either issue").
 // The player's User\ folder (saves, settings, best laps) is never touched: an install over an install -- an update -- keeps it.
 internal static class GameInstall
 {
@@ -227,7 +233,7 @@ internal static class GameInstall
     // `music2` the same for LBA2's menu music (MenuMusicFolderFor)
     // `languages`: the languages whose voices are got (VoicePacks), `gameLanguage` the one the game starts in -- null: as installed before
     // (install.json, else the players' settings), else Windows' own language
-    public static void Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
+    public static int Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
                            string? music = null, string? music2 = null, IReadOnlyList<string>? languages = null, string? gameLanguage = null)
     {
         var before = Updater.Load(target);
@@ -518,6 +524,15 @@ internal static class GameInstall
         var grid = GridCars(target, log, statue);
         foreach (var line in grid) menu.Append(line).Append('\n');
         File.WriteAllText(Path.Combine(target, MenuFile), menu.ToString(), new UTF8Encoding(false));
+        // (the race files' and the menu's bodies and animations: each one they name in the game's files -- the build's check, its "CHECK:" lines
+        // above, has looked at the rest)
+        var raceFiles = new[] { specials, tracksDir, storyDir }.Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.txt"))
+            .Append(Path.Combine(target, MenuFile)).ToList();
+        var raceCheck = BuildCheck.RaceFiles(target, raceFiles);
+        foreach (var line in raceCheck.Log) log("  " + line);
+        var problems = (result.Check?.Left ?? 0) + raceCheck.Left;
+        log(problems == 0 ? "the game's check: nothing wrong left"
+            : $"the game's check: WARNING: {problems} problems left (the {BuildCheck.Tag} lines above) -- the setup window says so");
         // the menu's picture: the racing backdrop (an island road at sunset) in LBA2's own palette, in the copy's SCREEN.HQR
         MenuPicture(target);
         log("the menu's picture: SCREEN.HQR entry 4");
@@ -577,7 +592,14 @@ internal static class GameInstall
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
                        music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn);
         progress(1, Tx.T("Installed"));
+        return problems;
     }
+
+    // What the setup window and an update say after an install that left `problems` (Run's) in the game, setup.log in `target` naming them
+    public static string ProblemsLeft(int problems, string target) =>
+        Tx.F("Installed, but {0} things the setup made from your game's files aren't right, so some characters or cars may look wrong or be missing. {1} lists them.",
+             problems, Path.Combine(target, "setup.log")) + "\n\n" +
+        Tx.T("Please tell us with Report bug, on the game's main menu: the report takes that list with it.");
 
     // (a race's laps: the menu's, for a special whose race file names none -- the Temple of Bú's names its own five, RaceTrackIsland.RaceLaps,
     // and the engine races those: RACEGAME.CPP SpecialLaps)

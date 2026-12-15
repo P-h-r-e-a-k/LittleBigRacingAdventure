@@ -37,9 +37,9 @@ public partial class App : Application
             var code = 0;
             try
             {
-                GameInstall.Run(lba1, lba2, target, (f, what) => log.WriteLine($"[{f:P0}] {what}"), log.WriteLine, null, options.Count >= 5 && options[4].Length > 0 ? options[4] : null,
+                var problems = GameInstall.Run(lba1, lba2, target, (f, what) => log.WriteLine($"[{f:P0}] {what}"), log.WriteLine, null, options.Count >= 5 && options[4].Length > 0 ? options[4] : null,
                     options.Count == 6 && options[5].Length > 0 ? options[5] : null, languageList is null ? null : VoicePacks.Parse(languageList), gameLanguage);
-                log.WriteLine("INSTALLED");
+                log.WriteLine(problems == 0 ? "INSTALLED" : $"INSTALLED with {problems} problems left (the {LBAAssembler.Terrain.BuildCheck.Tag} lines)");
             }
             catch (Exception error)
             {

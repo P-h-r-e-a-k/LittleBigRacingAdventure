@@ -501,6 +501,7 @@ internal static class Updater
         window.Show();
         var before = Path.Combine(installDir, "Update", BeforeFolder);
         var kept = false;
+        var problems = 0;
         try
         {
             // (the game closed: its exe can't be opened for writing while it runs)
@@ -518,14 +519,15 @@ internal static class Updater
             kept = await Task.Run(() => KeepGame(installDir, before, L));
             var lines = new List<string>();
             var failTest = Environment.GetEnvironmentVariable(FailVariable) == "1";
-            await Task.Run(() => GameInstall.Run(lba1, lba2, installDir, (f, what) =>
+            problems = await Task.Run(() => GameInstall.Run(lba1, lba2, installDir, (f, what) =>
             {
                 if (failTest && f > 0.5) throw new OverflowException("a test: the update stopped half way");
                 window.Dispatcher.Invoke(() => window.Report(f, what));
             }, lines.Add, pending, info?.Music, info?.MenuMusic));
             File.WriteAllLines(Path.Combine(installDir, "setup.log"), lines);
             if (kept) try { Directory.Delete(before, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the copy of the game not removed: " + e.Message); }
-            foreach (var line in lines.Where(l => l.StartsWith("updates:") || l.StartsWith("the game:") || l.Contains("shortcut") || l.StartsWith(GameInstall.OldGameExe))) L(line);
+            foreach (var line in lines.Where(l => l.StartsWith("updates:") || l.StartsWith("the game:") || l.Contains("shortcut") || l.StartsWith(GameInstall.OldGameExe) ||
+                                                  LBAAssembler.Terrain.BuildCheck.IsCheckLine(l))) L(line.Trim());
             L($"INSTALLED version {OwnVersion}; User\\ kept");
             // (the game was closed for this, not crashed)
             TryDelete(Path.Combine(installDir, Folder, "running.txt"));
@@ -549,6 +551,8 @@ internal static class Updater
             AskBox.TellWarning(null, Tx.F("The update failed: {0}", e.Message) + "\n\n" + Tx.T("The setup window opens to install the game again. Your saves and settings are kept."));
             return (1, new MainWindow(lba1, lba2, installDir, pending));
         }
+        // (what the build's check couldn't mend: said before the game starts again, setup.log naming it)
+        if (problems > 0) AskBox.TellWarning(null, GameInstall.ProblemsLeft(problems, installDir));
         window.Report(1, Tx.T("Updated. Starting the game..."));
         var game = Path.Combine(installDir, GameInstall.GameExe);
         if (Environment.GetEnvironmentVariable(NoRelaunchVariable) == "1") L($"the game not started again ({NoRelaunchVariable}=1): would start {game}");
