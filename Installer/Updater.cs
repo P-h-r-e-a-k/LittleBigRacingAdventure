@@ -67,6 +67,8 @@ internal static class Updater
         public Source? Rejected { get; set; }           // downloaded and refused (not an LBRA setup, older): not downloaded again
         public string[]? Languages { get; set; }        // the languages whose voices the player chose (VoicePacks codes: EN FR DE SP IT PO)
         public string? GameLanguage { get; set; }       // the one the game starts in
+        public string[]? Lba1Files { get; set; }        // files the player chose for LBA1's not found (GameInstall.Files: the setup window asks)
+        public string[]? Lba2Files { get; set; }        // the same for LBA2's
     }
 
     private static readonly JsonSerializerOptions Json = new()
@@ -124,7 +126,7 @@ internal static class Updater
     // was installed from in install.json -- the folders, the time, the site's file it came from when known (an update's) -- the mode
     // kept from before. The desktop's shortcut moved from the old exe's name to LBRA.exe.
     public static void Record(string installDir, string lba1, string lba2, Source? source, Action<string> log, string? music = null, string? menuMusic = null,
-                              string[]? languages = null, string? gameLanguage = null)
+                              string[]? languages = null, string? gameLanguage = null, IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null)
     {
         var dir = Path.Combine(installDir, Folder);
         Directory.CreateDirectory(dir);
@@ -151,6 +153,8 @@ internal static class Updater
             Updates = before?.Updates ?? "auto", Source = source, Music = music is null ? null : Path.GetFullPath(music),
             MenuMusic = menuMusic is null ? null : Path.GetFullPath(menuMusic),
             Languages = languages ?? before?.Languages, GameLanguage = gameLanguage ?? before?.GameLanguage,
+            Lba1Files = lba1Files is { Count: > 0 } ? lba1Files.Select(Path.GetFullPath).ToArray() : null,
+            Lba2Files = lba2Files is { Count: > 0 } ? lba2Files.Select(Path.GetFullPath).ToArray() : null,
         };
         Save(installDir, info);
         log($"updates: {Path.Combine(dir, InfoFile)} written (source: {source?.ToString() ?? "not known"})");
@@ -497,6 +501,16 @@ internal static class Updater
                               Tx.T("Choose the folders, then Install. Your saves and settings are kept."));
             return (0, new MainWindow(GameInstall.IsLba1Folder(lba1) ? lba1 : null, GameInstall.IsLba2Folder(lba2) ? lba2 : null, installDir, pending));
         }
+        // (LBA2's files the game was made from that aren't to be found any more -- one the player chose, since moved: the setup window, which
+        // asks for them; the game can't be made without them. LBA1's the install keeps a copy of, untouched by the build: GameInstall.Files)
+        var lba2Gone = GameInstall.FindLba2(lba2, info?.Lba2Files).Missing;
+        if (lba2Gone.Count > 0)
+        {
+            L($"Little Big Adventure 2's {string.Join(", ", lba2Gone)} not in {lba2} nor where they were chosen any more: the setup window instead");
+            AskBox.Tell(null, Tx.F("A new version of {0} is ready, but some of Little Big Adventure 2's files it is made from can't be found any more: {1}.", GameInstall.Title, string.Join(", ", lba2Gone)) + "\n\n" +
+                              Tx.T("Choose the folders, then Install. Your saves and settings are kept."));
+            return (0, new MainWindow(lba1, lba2, installDir, pending));
+        }
         var window = new UpdateProgressWindow(sharedTracks);
         window.Show();
         var before = Path.Combine(installDir, "Update", BeforeFolder);
@@ -523,7 +537,7 @@ internal static class Updater
             {
                 if (failTest && f > 0.5) throw new OverflowException("a test: the update stopped half way");
                 window.Dispatcher.Invoke(() => window.Report(f, what));
-            }, lines.Add, pending, info?.Music, info?.MenuMusic));
+            }, lines.Add, pending, info?.Music, info?.MenuMusic, lba1Files: info?.Lba1Files, lba2Files: info?.Lba2Files));
             File.WriteAllLines(Path.Combine(installDir, "setup.log"), lines);
             if (kept) try { Directory.Delete(before, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the copy of the game not removed: " + e.Message); }
             foreach (var line in lines.Where(l => l.StartsWith("updates:") || l.StartsWith("the game:") || l.Contains("shortcut") || l.StartsWith(GameInstall.OldGameExe) ||

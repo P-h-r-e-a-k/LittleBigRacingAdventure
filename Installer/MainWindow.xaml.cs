@@ -191,6 +191,14 @@ public partial class MainWindow : Window
         if (languages.Length == 0) { AskBox.Tell(this, Tx.T("Choose at least one language.")); return; }
         if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !File.Exists(Path.Combine(target, GameInstall.MenuFile))
             && AskBox.Ask(this, Tx.F("{0} isn't empty. Install into it anyway?", target), Tx.T("Install"), Tx.T("Cancel")) != 0) return;
+        // The games' files the install takes that aren't in their folders, nor where their releases keep the rest, nor on a CD image there:
+        // the player is asked for them -- a file dialog -- or installs without them (the user, 2026-12-15: GameInstall.Files). Those chosen
+        // for an install in the folder before (its install.json) are chosen again.
+        var earlier = Updater.Load(target);
+        var lba1Files = AskForFiles(lba1, true, earlier?.Lba1Files, Path.Combine(target, GameInstall.Lba1Folder));
+        if (lba1Files is null) return;
+        var lba2Files = AskForFiles(lba2, false, earlier?.Lba2Files, null);
+        if (lba2Files is null) return;
         // LBA1's music: in the LBA1 folder or a GOG or Steam LBA1 on this PC -- else the player is asked where it is (the user, 2026-10-20:
         // players reporting no music), or installs without it (the race then plays LBA2's music)
         string? music = null;
@@ -239,7 +247,7 @@ public partial class MainWindow : Window
         try
         {
             var problems = 0;
-            try { problems = await Task.Run(() => GameInstall.Run(lba1, lba2, target, Report, Log, source, music, music2, languages, playIn)); }
+            try { problems = await Task.Run(() => GameInstall.Run(lba1, lba2, target, Report, Log, source, music, music2, languages, playIn, lba1Files, lba2Files)); }
             finally { try { Directory.CreateDirectory(target); File.WriteAllLines(Path.Combine(target, "setup.log"), lines); } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { } }
             if (shortcut) { try { Shortcut.Desktop(Path.Combine(target, GameInstall.GameExe), GameInstall.Title, Path.Combine(target, GameInstall.IconFile)); Log("a shortcut on the desktop"); } catch (Exception error) { Log("no shortcut: " + error.Message); } }
             Say(() => Tx.T("Installed. Ready, steady, go!"));
@@ -256,6 +264,54 @@ public partial class MainWindow : Window
             AskBox.TellWarning(this, Tx.F("Not installed: {0}", error.Message));
         }
         finally { busy = false; InstallButton.IsEnabled = !installed; LanguageButton.IsEnabled = true; }
+    }
+
+    // LBA1's (`lba1`) or LBA2's files the install takes that can't be found (GameInstall.FindLba1, FindLba2 -- `kept`: the install's own copy
+    // of LBA1's from before): the player is asked for them -- a file dialog, as many at once as they like, or the game's CD image; what else
+    // is missing is looked for beside each one chosen -- or to install without them. The files chosen (none: nothing missing, or installed
+    // without them), null: "Not yet".
+    private List<string>? AskForFiles(string folder, bool lba1, string[]? earlier, string? kept)
+    {
+        var chosen = (earlier ?? Array.Empty<string>()).Where(File.Exists).ToList();
+        while (true)
+        {
+            GameInstall.FileSearch found;
+            System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            try { found = lba1 ? GameInstall.FindLba1(folder, chosen, kept) : GameInstall.FindLba2(folder, chosen); }
+            finally { System.Windows.Input.Mouse.OverrideCursor = null; }
+            // (LBA1's: those the build makes something from -- GameInstall.Lba1Asked; LBA2's: all, the game is made of them)
+            var missing = lba1 ? found.Missing.Where(n => GameInstall.Lba1Asked.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList() : found.Missing;
+            if (missing.Count == 0) return chosen;
+            var names = string.Join(", ", missing);
+            var one = missing.Count == 1;
+            var text = lba1
+                ? (one ? Tx.F("Little Big Adventure's {0} wasn't found in {1}, nor in the other folders of its release, nor on its CD image there.", names, folder)
+                       : Tx.F("Little Big Adventure's {0} weren't found in {1}, nor in the other folders of its release, nor on its CD image there.", names, folder)) + "\n\n" +
+                  (one ? Tx.T("Without it the game leaves out:") : Tx.T("Without them the game leaves out:")) + "\n" +
+                  string.Join("\n", missing.Select(n => "\u2022 " + n + ": " + GameInstall.Lba1Use(n)))
+                : (one ? Tx.F("Little Big Adventure 2's {0} wasn't found in {1}, nor in the other folders of its release, nor on its CD image there.", names, folder)
+                       : Tx.F("Little Big Adventure 2's {0} weren't found in {1}, nor in the other folders of its release, nor on its CD image there.", names, folder)) + "\n\n" +
+                  (one ? Tx.T("The game is made from it: it can't be installed without it.") : Tx.T("The game is made from them: it can't be installed without them."));
+            text += "\n\n" + (one ? Tx.T("If you have it somewhere else (another copy of the game, or its CD image), choose it.")
+                                   : Tx.T("If you have them somewhere else (another copy of the game, or its CD image), choose them: whatever else is missing is looked for beside each one chosen."));
+            // (LBA2's: no installing without them -- the build stops without one)
+            var answer = lba1 ? AskBox.Ask(this, text, Tx.T("Choose the files..."), one ? Tx.T("Install without this file") : Tx.T("Install without these files"), Tx.T("Not yet"))
+                              : AskBox.Ask(this, text, Tx.T("Choose the files..."), Tx.T("Not yet")) is 0 ? 0 : 2;
+            if (answer == 2) return null;
+            if (answer == 1) return chosen;
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = lba1 ? Tx.F("Little Big Adventure's {0}", names) : Tx.F("Little Big Adventure 2's {0}", names),
+                Multiselect = true,
+                Filter = $"{Tx.T("The files missing")} ({names})|{string.Join(";", missing)}|" +
+                         $"{Tx.T("The game's CD image")} (*.gog, *.dot, *.iso, *.bin, *.img)|*.gog;*.dot;*.iso;*.bin;*.img|{Tx.T("All files")} (*.*)|*.*",
+                InitialDirectory = Directory.Exists(folder) ? Path.GetFullPath(folder) : null,
+            };
+            if (dialog.ShowDialog(this) != true) continue;
+            if (GameInstall.ChosenProblem(dialog.FileNames, missing, lba1) is { } problem) { AskBox.TellWarning(this, problem); continue; }
+            chosen.AddRange(dialog.FileNames.Where(f => (GameInstall.IsDiscImage(f) || missing.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase))
+                                                        && !chosen.Contains(f, StringComparer.OrdinalIgnoreCase)));
+        }
     }
 
     private void Play_Click(object sender, RoutedEventArgs e)

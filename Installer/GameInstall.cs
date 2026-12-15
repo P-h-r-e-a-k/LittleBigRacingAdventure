@@ -23,7 +23,7 @@ namespace LBRAInstaller;
 // Island, we should update the installer to detect if something isn't correctly created from the source data to prevent these issues,
 // unfortunately I don't have log files for either issue").
 // The player's User\ folder (saves, settings, best laps) is never touched: an install over an install -- an update -- keeps it.
-internal static class GameInstall
+internal static partial class GameInstall
 {
     // (LBRA.exe since 2026-10-19 -- the user: "this needs to be 'Little Big Racing Adventure.exe' or 'LBRA.exe'"; an install over one
     // made before takes the old exe away and moves the desktop shortcut to the new one)
@@ -233,8 +233,11 @@ internal static class GameInstall
     // `music2` the same for LBA2's menu music (MenuMusicFolderFor)
     // `languages`: the languages whose voices are got (VoicePacks), `gameLanguage` the one the game starts in -- null: as installed before
     // (install.json, else the players' settings), else Windows' own language
+    // `lba1Files`, `lba2Files`: files the player chose for those of the game's not found (a file, or a CD image: the setup window asks --
+    // GameInstall.Files), kept for updates
     public static int Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
-                           string? music = null, string? music2 = null, IReadOnlyList<string>? languages = null, string? gameLanguage = null)
+                           string? music = null, string? music2 = null, IReadOnlyList<string>? languages = null, string? gameLanguage = null,
+                           IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null)
     {
         var before = Updater.Load(target);
         var chosen = VoicePacks.Normalise(languages ?? before?.Languages ?? VoicePacks.FromSettings(target) ?? new[] { VoicePacks.Default() });
@@ -268,6 +271,19 @@ internal static class GameInstall
         foreach (var folder in Directory.GetDirectories(lba2).Where(d => DataFolders.Contains(Path.GetFileName(d).ToUpperInvariant())))
             foreach (var path in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
                 files.Add((path, Path.Combine(target, Path.GetRelativePath(lba2, path))));
+        // (LBA2's data files not in its folder: from where its release keeps them, or the files the player chose -- FindLba2; those on a CD
+        // image read off it after the copy)
+        var lba2Found = FindLba2(lba2, lba2Files);
+        if (lba2Found.Refused.Count > 0) log($"LBA2: files chosen not taken -- {string.Join("; ", lba2Found.Refused)}");
+        // (the game is made from every one of them: none found, nothing is done -- the build would stop half way, "Could not find file
+        // ...\SPRITES.HQR"; the setup window asks for them before it starts: MainWindow.AskForFiles)
+        if (lba2Found.Missing.Count > 0)
+            throw new InvalidDataException(Tx.F(lba2Found.Missing.Count == 1
+                ? "Little Big Adventure 2's {0} wasn't found in {1}, nor in the other folders of its release, nor on its CD image there."
+                : "Little Big Adventure 2's {0} weren't found in {1}, nor in the other folders of its release, nor on its CD image there.", string.Join(", ", lba2Found.Missing), lba2) +
+                " " + Tx.T(lba2Found.Missing.Count == 1 ? "The game is made from it: it can't be installed without it." : "The game is made from them: it can't be installed without them."));
+        foreach (var (name, path) in lba2Found.From.Where(f => !Same(Path.GetDirectoryName(f.Value)!, lba2)))
+            files.Add((path, Path.Combine(target, name)));
         var total = Math.Max(1, files.Sum(f => new FileInfo(f.From).Length));
         long done = 0;
         foreach (var (from, to) in files)
@@ -277,7 +293,14 @@ internal static class GameInstall
             done += new FileInfo(from).Length;
             progress(0.01 + 0.44 * done / total, Tx.F("Copying LBA2's data: {0}", Path.GetFileName(to)));
         }
-        log($"LBA2: {files.Count} files copied ({total / (1024 * 1024)} MB)");
+        var lba2Disc = FromDiscs(lba2Found, target, false);
+        if (lba2Disc.Count > 0) lba2Found.Elsewhere.Add($"{string.Join(", ", lba2Disc)} from its CD image {string.Join(", ", lba2Found.OnDisc.Values.Distinct())}");
+        log($"LBA2: {files.Count + lba2Disc.Count} files copied ({total / (1024 * 1024)} MB)" +
+            (lba2Found.Elsewhere.Count > 0 ? $"; not in its folder: {string.Join("; ", lba2Found.Elsewhere)}" : ""));
+        // (one its CD image was to give and didn't: the game can't be made)
+        var lba2Missing = lba2Found.OnDisc.Keys.Except(lba2Disc, StringComparer.OrdinalIgnoreCase).ToList();
+        if (lba2Missing.Count > 0)
+            throw new InvalidDataException(Tx.F("{0} couldn't be read off the CD image {1}.", string.Join(", ", lba2Missing), string.Join(", ", lba2Found.OnDisc.Values.Distinct())));
         // (no cinematics in the LBA2 folder -- no VIDEO folder, no disc image to read them out of: the game plays them from the LBA2 CD
         // in a drive, looking for it as each one comes, and skips them without it -- PLAYACF.CPP Acf_FindOnDisc; the user, 2026-10-30)
         if (images.Count == 0 && !files.Any(f => string.Equals(Path.GetFileName(Path.GetDirectoryName(f.To)), "VIDEO", StringComparison.OrdinalIgnoreCase)))
@@ -293,7 +316,7 @@ internal static class GameInstall
         progress(0.45, Tx.T("Copying LBA1's data"));
         var lba1Target = Path.Combine(target, Lba1Folder);
         Directory.CreateDirectory(lba1Target);
-        Lba1Files(lba1, lba1Target, log);
+        Lba1Files(lba1, lba1Target, lba1Files, log);
         // (the voices of the languages chosen: got now, before the long build, so a slow download shows early -- put in at step 4)
         var packs = VoicePacks.Fetch(target, chosen, (f, what) => progress(0.46 + 0.04 * f, what), log);
 
@@ -588,7 +611,7 @@ internal static class GameInstall
         // ---- 5. the updater
         progress(0.99, Tx.T("Setting up the updates"));
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
-                       music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn);
+                       music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn, lba1Files, lba2Files);
         progress(1, Tx.T("Installed"));
         return problems;
     }
@@ -1002,120 +1025,6 @@ internal static class GameInstall
     // came with no opponents and no grid, 2026-10-19), but its disc image (GOG's LBA2.GOG, a raw MODE1 CD) never is. Every copied data
     // file the disc has (its LBA2 folder's HQRs and islands) is written again from it; one that differed is said. No image, or one
     // that can't be read: the folder's files stay.
-    // LBA1's files into the install's lba1\ folder: the chosen folder's own *.HQR, then those of LBA1's the build reads that it hasn't, from
-    // where LBA1's releases keep them -- the Classic (Steam's and GOG's) its game in Common\, TEXT.HQR in CommonClassic\, the DOS game whole
-    // in Speedrun\Windows\; a folder chosen inside one of those, its release's; the folders under it; LBA1's CD image there (raw: LBA.GOG,
-    // LBA.DOT, ...). The user's friend's Steam LBA1 (2026-12-15, setup 2026.11.20) gave 5 files -- SCENE, LBA_GRI, LBA_BLL, LBA_BRK and
-    // RESS, all an LBA1 folder must have (IsLba1Folder) -- and no BODY.HQR: no digger on Polar Island (Twinsen's own car there), nor the
-    // Desert race's LBA1 drivers, and nothing said. What is still missing is said here, and the build's check tells the player what it
-    // leaves out (BuildCheck.Lba1Parts)
-    internal static readonly string[] Lba1Wanted =
-        { "ANIM.HQR", "BODY.HQR", "FILE3D.HQR", "INVOBJ.HQR", "SAMPLES.HQR", "SPRITES.HQR", "TEXT.HQR", "MIDI_MI.HQR", "FLASAMP.HQR" };
-    private static void Lba1Files(string lba1, string target, Action<string> log)
-    {
-        var from = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.GetFiles(lba1, "*.HQR"))
-        {
-            var stem = Path.GetFileNameWithoutExtension(path).ToUpperInvariant();
-            if (!stem.StartsWith("ORIG") && !stem.StartsWith('_')) from.TryAdd(Path.GetFileName(path).ToUpperInvariant(), path);
-        }
-        var own = from.Count;
-        var elsewhere = new List<string>();
-        foreach (var dir in Lba1Places(lba1))
-        {
-            var got = Lba1Wanted.Where(n => !from.ContainsKey(n) && File.Exists(Path.Combine(dir, n))).ToList();
-            foreach (var n in got) from[n] = Path.Combine(dir, n);
-            if (got.Count > 0) elsewhere.Add($"{string.Join(", ", got)} from {dir}");
-            if (Lba1Wanted.All(from.ContainsKey)) break;
-        }
-        foreach (var (name, path) in from) CopyPlain(path, Path.Combine(target, name));
-        var missing = Lba1Wanted.Where(n => !from.ContainsKey(n)).ToList();
-        var copied = from.Count;
-        if (missing.Count > 0 && Lba1Disc(lba1, missing, target) is { } disc)
-        {
-            elsewhere.Add($"{string.Join(", ", disc.Taken)} from its CD image {disc.Image}");
-            missing = missing.Except(disc.Taken).ToList();
-            copied += disc.Taken.Count;
-        }
-        log($"LBA1: {copied} files copied" + (elsewhere.Count > 0 ? $" ({own} from its folder; {string.Join("; ", elsewhere)})" : ""));
-        if (missing.Count > 0)
-            log($"LBA1: WARNING: not in its folder ({lba1}), nor in the folders of its release, nor on a CD image there: {string.Join(", ", missing)} -- " +
-                "what the build makes from them is left out (the game's check says what)");
-    }
-
-    // Where else LBA1's release keeps its files: the release's folder (the one chosen, or the one it is in when Common, CommonClassic,
-    // Common\Fla or Speedrun\Windows was chosen), its Common, CommonClassic, Common\Fla and Speedrun\Windows, then every folder under it
-    // with an HQR, three deep
-    private static IEnumerable<string> Lba1Places(string lba1)
-    {
-        var dir = Path.GetFullPath(lba1).TrimEnd('\\', '/');
-        string? Up(string? d, int n) { for (var i = 0; i < n && d is not null; i++) d = Path.GetDirectoryName(d); return d; }
-        bool Named(string? d, string name) => d is not null && Path.GetFileName(d).Equals(name, StringComparison.OrdinalIgnoreCase);
-        var root = Named(dir, "Common") || Named(dir, "CommonClassic") ? Up(dir, 1)
-            : Named(dir, "Windows") && Named(Up(dir, 1), "Speedrun") || Named(dir, "Fla") && Named(Up(dir, 1), "Common") ? Up(dir, 2)
-            : dir;
-        root ??= dir;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { dir };
-        foreach (var sub in new[] { "", "Common", "CommonClassic", Path.Combine("Common", "Fla"), Path.Combine("Speedrun", "Windows") })
-        {
-            var d = Path.Combine(root, sub).TrimEnd('\\', '/');
-            if (Directory.Exists(d) && seen.Add(d)) yield return d;
-        }
-        var level = new List<string> { root };
-        for (var depth = 0; depth < 3 && level.Count > 0; depth++)
-        {
-            var next = new List<string>();
-            foreach (var d in level)
-            {
-                string[] subs;
-                try { subs = Directory.GetDirectories(d); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                next.AddRange(subs);
-            }
-            foreach (var d in next)
-            {
-                bool any;
-                try { any = Directory.EnumerateFiles(d, "*.HQR").Any(); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                if (any && seen.Add(d)) yield return d;
-            }
-            level = next;
-        }
-    }
-
-    // LBA1's files still missing, read from its CD image in its release's folder (a raw MODE1 image: GOG's LBA.GOG, the Classic's
-    // Speedrun\Windows\LBA.DOT, a copy named .iso, a rip's .bin/.img) into `target`; null with none there or none of them on it
-    private static (string Image, List<string> Taken)? Lba1Disc(string lba1, List<string> missing, string target)
-    {
-        foreach (var dir in new[] { Path.GetFullPath(lba1) }.Concat(Lba1Places(lba1)))
-        {
-            string[] images;
-            try
-            {
-                images = Directory.GetFiles(dir).Where(f => Path.GetExtension(f).ToUpperInvariant() is ".GOG" or ".DOT" or ".ISO" or ".BIN" or ".IMG"
-                                                             && new FileInfo(f).Length > 100_000_000).ToArray();
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-            foreach (var image in images)
-            {
-                try
-                {
-                    using var disc = new LBAAssembler.Lba1.Runtime.Lba1Iso(image);
-                    var onDisc = disc.Files.GroupBy(f => Path.GetFileName(f.Path).ToUpperInvariant()).ToDictionary(g => g.Key, g => g.First());
-                    var taken = new List<string>();
-                    foreach (var name in missing.Where(onDisc.ContainsKey))
-                    {
-                        File.WriteAllBytes(Path.Combine(target, name), disc.Read(onDisc[name]));
-                        taken.Add(name);
-                    }
-                    if (taken.Count > 0) return (image, taken);
-                }
-                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or EndOfStreamException) { }
-            }
-        }
-        return null;
-    }
-
     private static void RetailFromDisc(string? image, List<string> copied, Action<string> log)
     {
         if (image is null) { log("LBA2's data: the folder's own (no CD image beside it)"); return; }

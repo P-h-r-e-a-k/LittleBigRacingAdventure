@@ -5,7 +5,8 @@ namespace LBRAInstaller;
 
 public partial class App : Application
 {
-    // LBRA-Setup.exe --install <LBA1 folder> <LBA2 folder> <install folder> [--languages EN,SP] [--game-language SP]: the install without
+    // LBRA-Setup.exe --install <LBA1 folder> <LBA2 folder> <install folder> [--languages EN,SP] [--game-language SP] [--lba1-files <file;file>]
+    // [--lba2-files <file;file>]: the install without
     // the window (tests, scripts), its log in <install folder>\setup.log; exit code 0 when installed.
     // LBRA-Setup.exe --check-update <install folder> [--wait-pid <pid>] [--manual] [--update-url <http://localhost/...>]: the game's update
     // check, no window (the question "Install it now?" only); LBRA-Setup.exe --update <install folder>: this setup installed over the game,
@@ -30,6 +31,11 @@ public partial class App : Application
         }
         var languageList = Option("--languages");
         var gameLanguage = Option("--game-language");
+        // ([--lba1-files <file;file>] [--lba2-files <file;file>]: files for those of the game's not found, a file or its CD image -- as the
+        // setup window's file dialog chooses them: GameInstall.Files)
+        IReadOnlyList<string>? Files(string? list) => list?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var lba1Files = Files(Option("--lba1-files"));
+        var lba2Files = Files(Option("--lba2-files"));
         if (options is ["--install", var lba1, var lba2, var target, ..] && options.Count <= 6)
         {
             Directory.CreateDirectory(target);
@@ -38,7 +44,8 @@ public partial class App : Application
             try
             {
                 var problems = GameInstall.Run(lba1, lba2, target, (f, what) => log.WriteLine($"[{f:P0}] {what}"), log.WriteLine, null, options.Count >= 5 && options[4].Length > 0 ? options[4] : null,
-                    options.Count == 6 && options[5].Length > 0 ? options[5] : null, languageList is null ? null : VoicePacks.Parse(languageList), gameLanguage);
+                    options.Count == 6 && options[5].Length > 0 ? options[5] : null, languageList is null ? null : VoicePacks.Parse(languageList), gameLanguage,
+                    lba1Files, lba2Files);
                 log.WriteLine(problems == 0 ? "INSTALLED" : $"INSTALLED with {problems} problems left (the {LBAAssembler.Terrain.BuildCheck.Tag} lines)");
             }
             catch (Exception error)
@@ -127,21 +134,27 @@ public partial class App : Application
             // (the update handed to the setup window: the folders to choose again)
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             MainWindow = window;
+            TestPlace(window);
             window.Show();
             return;
         }
         base.OnStartup(e);
         var main = new MainWindow();
-        // (tests: LBRA_SETUP_WINDOW_POS=<x>,<y> opens the window there and doesn't take the focus -- another screen, while a game is played
-        // on the first one; as the engine's LBA2_WINDOW_POS)
+        TestPlace(main);
+        main.Show();
+    }
+
+    // (tests: LBRA_SETUP_WINDOW_POS=<x>,<y> opens the setup window there and doesn't take the focus -- another screen, while a game is played
+    // on the first one; as the engine's LBA2_WINDOW_POS. The other windows: UpdateLook.Dress)
+    private static void TestPlace(Window window)
+    {
         if (Environment.GetEnvironmentVariable("LBRA_SETUP_WINDOW_POS") is { } pos && pos.Split(',') is [var x, var y]
             && int.TryParse(x, out var left) && int.TryParse(y, out var top))
         {
-            main.WindowStartupLocation = WindowStartupLocation.Manual;
-            main.Left = left;
-            main.Top = top;
-            main.ShowActivated = false;
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = left;
+            window.Top = top;
+            window.ShowActivated = false;
         }
-        main.Show();
     }
 }
