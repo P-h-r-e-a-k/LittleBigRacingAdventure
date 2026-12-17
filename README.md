@@ -361,3 +361,14 @@ the same for a test build or the editor's story folder.
   `marshal=`, `twinsen_body=` (the Halloween buggy); the power-ups' names and descriptions). The Halloween buggy's bodies are made by
   the race track build (`Terrain\RaceTrackCharacterCars.HalloweenBuggy.cs`), the fireworks' sound from `sounds\firework.mp3`
   (`Terrain\RaceSounds.cs`: `RACESOUNDS\FIREWORK.WAV`). The levels' numbers are LBA Assembler's (`Terrain\RaceDifficulty.cs`), in the race file the installer writes.
+
+## Credits
+
+- **The ballroom's waltz**: Johann Strauss II, *An der schönen blauen Donau* (The Blue Danube), Op. 314, performed by Das Orchester
+  Tsumugi / Takashi Inoue ([IMSLP](https://imslp.org/wiki/Category:Das_Orchester_Tsumugi)), recording from
+  [Classicals.de](https://www.classicals.de), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: decoded from
+  the MP3, the silence before its first note left out, a ballroom crowd's quiet murmur (made by the build) laid under it, encoded again
+  as Ogg Vorbis. The installer puts Classicals.de's licensing text and a credit note beside it in the game folder
+  (`BALLROOM MUSIC - CREDIT.TXT`); the recording and its licence are in LBA Assembler's `music\`. Neither Classicals.de nor the
+  performers endorse this game.
+- **Encounter HD** (the arcade's cabinet on Island CX): Mickaël "Dbug" Pointier (Defence Force), shipped with his permission.
