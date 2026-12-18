@@ -126,7 +126,8 @@
     <EmbeddedResource Include="..\Game\ENCOUNTER\NO\*" LogicalName="game/ENCOUNTER/NO/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\Game\ENCOUNTER\files\*" LogicalName="game/ENCOUNTER/files/%(Filename)%(Extension)" />
     <!-- Otringal's control tower terminal's game: Popcorn (Christophe Lacaze & Frederick Raynal, LACRAL software, 1988/1997; public
-         domain, no commercial use), as it is on LBA2's CD (UNSUPP\POPCORN), not in the GOG release: LBA Assembler's native
+         domain, no commercial use), as it is on LBA2's CD (UNSUPP\POPCORN; in the GOG release only inside its disc image,
+         LBA2.GOG, byte for byte the same, not as loose files; Steam's not checked): LBA Assembler's native
          port of it reads its program and its scores from the game folder's POPCORN\ (POPTERM.CPP) -->
     <EmbeddedResource Include="..\Game\POPCORN\POPCORN.*" LogicalName="game/POPCORN/%(Filename)%(Extension)" />
     <!-- the voices (Chatterbox, from each character's retail voice), packed by build.ps1 (tools\pack_voices.py) one pack a language,
