@@ -372,3 +372,6 @@ the same for a test build or the editor's story folder.
   (`BALLROOM MUSIC - CREDIT.TXT`); the recording and its licence are in LBA Assembler's `music\`. Neither Classicals.de nor the
   performers endorse this game.
 - **Encounter HD** (the arcade's cabinet on Island CX): Mickaël "Dbug" Pointier (Defence Force), shipped with his permission.
+- **Popcorn** (the terminal in Otringal's control tower, where LBA2 meant it to be): Christophe Lacaze & Frédérick Raynal, LACRAL
+  software, 1988 (the 1997 version on LBA2's CD), public domain. The installer puts it in the game folder's `POPCORN\` as it is on the
+  CD, its readme `POPCORN.TXT` included; LBA Assembler plays its program natively, no emulator.

@@ -1,0 +1,85 @@
+
+(C) 1988                                                LACAZE Christophe
+                                                        RAYNAL Fr‚d‚rick
+ ÉÍÍÍÍÍÍÍ» ÉÍÍÍÍÍÍÍ» ÉÍÍÍÍÍÍÍ»
+ º ÉÍÍÍ» º º ÉÍÍÍ» º º ÉÍÍÍ» º
+ º ÈÍÍÍ¼ º º º   º º º ÈÍÍÍ¼ º
+ º ÉÍÍÍÍÍ¼ º º   º º º ÉÍÍÍÍÍ¼
+ º º       º ÈÍÍÍ¼ º º º
+ ÈÍ¼       ÈÍÍÍÍÍÍÍ¼ ÈÍ¼   ÉÍÍÍÍÍÍÍ» ÉÍÍÍÍÍÍÍ» ÉÍÍÍÍÍÍÍ» ÉÍÍÍÍÍÍÍ»
+                           º ÉÍÍÍÍÍ¼ º ÉÍÍÍ» º º ÉÍÍÍÍÍ¼ º ÉÍÍÍ» º
+                           º º       º º   º º º º       º º   º º
+                           º º       º º   º º º º       º º   º º
+                           º ÈÍÍÍÍÍ» º ÈÍÍÍ¼ º º º       º º   º º
+                           ÈÍÍÍÍÍÍÍ¼ ÈÍÍÍÍÍÍÍ¼ ÈÍ¼       ÈÍ¼   ÈÍ¼
+
+                    est un Logiciel
+
+        Ü     ÜÜÜÜÜ ÜÜÜÜÜ ÜÜÜÜÜ ÜÜÜÜÜ Ü
+        Û     ÜÜÜÜÛ Û     Û     ÜÜÜÜÛ Û
+        ÛÜÜÜÜ ÛÜÜÜÛ ÛÜÜÜÜ Û     ÛÜÜÜÛ ÛÜÜÜÜ
+        ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄsoftwareÄÄÄÄÄÄÄ
+
+
+ ***** NOUVEAU / NEW !!!! ************
+
+        11 Juin 1997: Nouvelle version de POPCORN. Apres de nombreuses
+  demandes nous avons fait une nouvelle version de POPCORN qui fonctionne sur
+  les machines d'aujourd'hui. Rien n'a chang‚ dans le programme, execpt‚e la
+  r‚gulation de la vitesse.
+
+        June 11th 1997: POPCORN New version. Now you can run POPCORN on all
+nowadays computers without speed problem. Nothing else have changed.
+
+
+-------------------------------------------------------------------------
+1988 readme file...
+-------------------------------------------------------------------------
+
+        Ce programme fait parti du domaine public. Il ne doit
+servir … aucune fin commerciale sans accord pr‚alable de
+l'auteur.
+
+        Cette disquette doit contenir les fichiers suivants:
+
+    - POPCORN.TXT  : Cette documentation.
+    - POPCORN.EXE  : Le jeu.
+    - POPCORN.HSC  : Le fichier des High Scores.
+
+POPCORN: Pour lancer ce jeu, tapez POPCORN puis <ÄÙ:RETURN>
+
+        Ce jeu ne fonctionne qu'avec une carte CGA.
+        Vous pouvez jouer au clavier ou avec n'importe quelle
+souris compatible MICROSOFT (Dans ce cas n'oubliez pas de lancer
+le DRIVER, en g‚n‚ral MOUSE.COM).
+
+        - F1  : Jouer.
+        - F2  : Lance la D‚monstration.
+        - F3  : S‚lectionne le mode de d‚placement avec la Souris.
+        - F4  : S‚lectionne le mode de d‚placement avec le Clavier.
+        - F5  : D‚finition du Clavier.
+        - F6  : Visualisation de la Table des High Scores.
+        - F8  : S‚l‚ctionne une Palette de Couleur.
+        - F9  : Son on/off.
+        - F10 : Touche sp‚ciale pour employ‚s.
+        - Esc : Retourne au DOS si vous ˆtes au Menu.
+                Passe en pause si vous ˆtes dans le jeu.
+
+COMMENT DONNER CE JEU A VOS AMIS ?
+
+(Car, bien s–r, il est permis, mˆme recommand‚, voire oblig‚ de
+DONNER ce super jeu … un maximum de vos relations. )
+ La disquette n'est pas prot‚g‚e, donc vous pouvez utiliser la
+commande COPY A:*.* B: ( ou C: si vous avez un disque dur)
+ ou faire une copie de disquette avec DISKCOPY A: A: .
+
+        Nous esp‚rons que vous nous ferez part de vos remarques,
+suggestions, f‚licitations ou insultes concernant ce jeu … :
+
+        M. LACAZE et RAYNAL
+           VIDEOMATIQUE
+        5 rue de CarbonniŠres
+        19100 BRIVE LA GAILLARDE
+
+
+                        A bient“t ...
