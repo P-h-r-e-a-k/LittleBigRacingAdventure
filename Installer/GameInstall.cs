@@ -499,9 +499,13 @@ internal static partial class GameInstall
         // up with it -- RaceTrackSewerLift.Keys, as LBA Assembler's RaceTrackService writes them; without them, an installed game's lift stood
         // at the game's height under the raised ground, found by the 2026-12-15 release's key check)
         storySetup.SewerLiftKeys = LBAAssembler.Terrain.RaceTrackSewerLift.Keys(target);
+        // (the Emerald Moon's petanque player seen from the cubes round his own -- far_actor=, RaceTrackStory.MoonBowlerKeys, as LBA
+        // Assembler's RaceTrackService writes it)
+        storySetup.FarActorKeys = LBAAssembler.Terrain.RaceTrackStory.MoonBowlerKeys(target);
         log($"Story Mode: the Francos' lifts' grates: {(storySetup.TunnelGrateKeys is { } grateLines ? grateLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0)} follow_decor= lines; " +
             $"Twinsen's plain greetings: {(storySetup.PlainGreetingKeys is null ? "none" : "written")}; the quiet ones: {(storySetup.QuietKeys is null ? "none" : "written")}; " +
-            $"the sewer lift: {(storySetup.SewerLiftKeys is { } liftLines ? $"{liftLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length} lines" : "as the game has it")}");
+            $"the sewer lift: {(storySetup.SewerLiftKeys is { } liftLines ? $"{liftLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length} lines" : "as the game has it")}; " +
+            $"the moon's petanque player from round his cube: {(storySetup.FarActorKeys is null ? "none" : "written")}");
         storySetup.WriteStorySet(Path.Combine(storyDir, "story.txt"), info,
             extra: island => StoryUnlocks.Where(u => u.Island == island).Select(u => $"{u.Key}={u.Id}"));
         if (!File.ReadLines(Path.Combine(storyDir, "story.txt")).Any(l => l.StartsWith("cover=")))
