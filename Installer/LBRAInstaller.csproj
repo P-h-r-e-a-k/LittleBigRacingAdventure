@@ -110,6 +110,9 @@
     <!-- the ballroom's waltz, made from a recording (Classicals.de, CC BY 4.0: music\BALLROOM.OGG), and its licence, as LBA Assembler
          carries them: the story's build puts both into the game folder with a note of the credit (BallroomMusic) -->
     <EmbeddedResource Include="$(Lba)\music\*.ogg;$(Lba)\music\*.txt" LogicalName="Music/%(Filename)%(Extension)" />
+    <!-- the ferry's own films (films\FERRY<n>D.SMK, FERRY<n>C.SMK), as LBA Assembler carries them: the story's build puts them into the game
+         folder's VIDEO\ (FerryFilms), where the engine plays one in a crossing film's place -->
+    <EmbeddedResource Include="$(Lba)\films\*.SMK" LogicalName="Films/%(Filename)%(Extension)" />
     <!-- the 1996 demo's School of Magic, as LBA Assembler carries it: the race track build puts it into the game (Demo96Rooms) -->
     <EmbeddedResource Include="$(Lba)\Demo96\rooms.zip" LogicalName="Demo96/rooms.zip" />
     <!-- the game: LBA Assembler's engine (statically linked), built by build.ps1 -->
