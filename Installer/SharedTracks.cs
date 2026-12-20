@@ -22,8 +22,10 @@ namespace LBRAInstaller;
 internal static class SharedTracks
 {
     public const string FolderName = "Tracks";
-    // (the copies' scenes from 400: past every island's own and the race tracks' -- the Long Table's from 350)
-    public const int FirstScene = 400;
+    // (the copies' scenes from 500: past every island's own, the race tracks' -- the Long Table's from 350 -- and Story Mode's rooms, 381 to
+    // 414 in the 2026-12-19 release: from 400 the first copy was already a scene of the story's -- RaceTrackShare.Install, "The game already
+    // has a scene 400" -- and every shared track was left out. Under a map's island's own, RaceTrackIsland.CustomFirstScene 900)
+    public const int FirstScene = 500;
     // (Update\shared_now.txt: what the game's page waits for -- "build", the game closes for it; "closed", nothing to do)
     private const string NowFile = "shared_now.txt";
 
