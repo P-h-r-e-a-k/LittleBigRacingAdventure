@@ -121,6 +121,20 @@ internal static class BugReport
         // operation it came in (the engine's GL diagnostics: state gl_active / gl_in_op, the "gl" trail's last line). Its "Exception"
         // in EXCEPTION_ACCESS_VIOLATION is not the line below's: that one never said more than the code and the thread.
         var fault = lines.LastOrDefault(l => l.StartsWith("CRASH exception ", StringComparison.Ordinal) || l.StartsWith("CRASH signal ", StringComparison.Ordinal));
+        // The engine's hang watch ("CRASH hang ...", 2026-12-21, LBRA #36: the game froze under Raph's line and Windows closed it, the
+        // log said nothing): a game that froze, unless it answered again after; named by the main thread's first frame in the game
+        // itself -- a frozen game waits in Windows' code, called from its own
+        var hang = lines.LastOrDefault(l => l.StartsWith("CRASH hang ", StringComparison.Ordinal));
+        if (hang is not null && (fault is null || lines.LastIndexOf(hang) > lines.LastIndexOf(fault))
+            && !lines.Skip(lines.LastIndexOf(hang)).Any(l => l.StartsWith("CRASH answered again", StringComparison.Ordinal)))
+        {
+            var main = lines.Skip(lines.LastIndexOf(hang)).TakeWhile(l => !l.StartsWith("CRASH thread ", StringComparison.Ordinal) && !l.StartsWith("CRASH ==== end", StringComparison.Ordinal)).ToList();
+            var frame = main.Select(l => Regex.Match(l, @"^CRASH frame \d+ ((?:LBRA|lba2cc)\.exe\+0x[0-9a-f]+)", RegexOptions.IgnoreCase)).FirstOrDefault(m => m.Success)?.Groups[1].Value
+                ?? main.Select(l => Regex.Match(l, @"^CRASH frame 00 (\S+)")).FirstOrDefault(m => m.Success)?.Groups[1].Value;
+            var state = main.FirstOrDefault(l => l.StartsWith("CRASH state", StringComparison.Ordinal)) ?? "";
+            var title = (state.Contains(" gl_active=1", StringComparison.Ordinal) ? "[OpenGL] " : "") + "froze" + (frame is not null ? $" at {frame}" : "");
+            return title.Length > 110 ? title[..110] : title;
+        }
         if (fault is not null)
         {
             var at = lines.Skip(lines.LastIndexOf(fault)).ToList();

@@ -61,4 +61,9 @@ dotnet publish (Join-Path $root 'Installer\LBRAInstaller.csproj') -c Release -r 
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true "-p:Version=$Version" "-p:Lba=$lba" "-p:ReportKey=$reportKey" -o $out
 if ($LASTEXITCODE -ne 0) { throw 'The installer did not build.' }
 $exe = Join-Path $out 'LBRA-Setup.exe'
+# (the engine as built, with its symbols: the setup's copy loses them when the icon goes in (GameIcon.cs, UpdateResource), and a crash
+# or hang block's frames in a bug report, LBRA.exe+0x..., are named from this one: tools\resolve_crash.py <log> -- 2026-12-21, LBRA #36)
+$symbols = Join-Path $out 'symbols'
+New-Item -ItemType Directory -Force $symbols | Out-Null
+Copy-Item (Join-Path $lba 'native\lba2-classic-community\out\build\windows_ucrt64_static\SOURCES\lba2cc.exe') (Join-Path $symbols "lba2cc-$Version.exe")
 "{0} ({1:N0} MB), version {2}" -f $exe, ((Get-Item $exe).Length / 1MB), $Version
