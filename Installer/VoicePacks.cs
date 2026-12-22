@@ -109,18 +109,21 @@ internal static class VoicePacks
         return bare.Length == 0 ? null : All.FirstOrDefault(l => Bare(l.Engine) == bare || Bare(l.Native) == bare || Bare(l.English) == bare);
     }
 
-    // The language the game starts in: <game>\lba2.cfg, under the players' own settings. Its voice language (LanguageCD: the recorded voices
-    // a line with no clip is said in) its own where LBA2 has one, else French. The music starts lower than the engine's 127 so the voices
+    // The language the game starts in: <game>\lba2.cfg, under the players' own settings. Its voices (VoiceLanguage, the engine's Options,
+    // Voices): its own language's where they're got, else the first language's got, else its own (LBA2's recordings, or French's where LBA2
+    // has none -- the game says "download required" there). LanguageCD, the recorded voices a line with no clip is said in: the voices' own
+    // language where LBA2 has one, else French. The music starts lower than the engine's 127 so the voices
     // stay clear over it (the user, 2026-12-21, from a friend's fresh install: "the music level seemed quite high compared to the voice
     // audio, we should make the default music level lower so voices are always clear"); a player's own slider still wins.
     private const int MusicVolume = 72;                     // MusicVolume: the island themes (MUSIC.CPP PlayJingle); VoiceVolume stays 112
-    public static void WriteGameLanguage(string target, string code, Action<string> log)
+    public static void WriteGameLanguage(string target, string code, IReadOnlyList<string> voiceCodes, Action<string> log)
     {
         var language = Find(code) ?? All[0];
-        var voice = Recorded.Contains(language.Code) ? language : Find("FR")!;
+        var voices = voiceCodes.Contains(language.Code, StringComparer.OrdinalIgnoreCase) ? language : Find(Normalise(voiceCodes).FirstOrDefault()) ?? language;
+        var recorded = Recorded.Contains(voices.Code) ? voices : Find("FR")!;
         File.WriteAllText(Path.Combine(target, ConfigFile),
-            $"Language: {language.Engine}\r\nLanguageCD: {voice.Engine}\r\nMusicVolume: {MusicVolume}\r\n", new UTF8Encoding(false));
-        log($"languages: the game starts in {language.English} (its voices {voice.English}, the music at {MusicVolume}); lba2.cfg in the game's folder (a player's own settings win)");
+            $"Language: {language.Engine}\r\nLanguageCD: {recorded.Engine}\r\nVoiceLanguage: {voices.Engine}\r\nMusicVolume: {MusicVolume}\r\n", new UTF8Encoding(false));
+        log($"languages: the game starts in {language.English} (its voices {voices.English}, LBA2's recordings in {recorded.English}, the music at {MusicVolume}); lba2.cfg in the game's folder (a player's own settings win)");
     }
 
     public static string Size(long bytes) => bytes >= 1 << 20 ? $"{bytes / (double)(1 << 20):0} MB" : $"{Math.Max(1, bytes / 1024)} KB";

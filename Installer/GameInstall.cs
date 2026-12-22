@@ -231,8 +231,8 @@ internal static partial class GameInstall
     // `source`: the site's file this setup is (an update's download), for install.json
     // `music`: a folder the player chose for LBA1's music when none was found (the setup window asks: MusicFolderFor), kept for updates;
     // `music2` the same for LBA2's menu music (MenuMusicFolderFor)
-    // `languages`: the languages whose voices are got (VoicePacks), `gameLanguage` the one the game starts in -- null: as installed before
-    // (install.json, else the players' settings), else Windows' own language
+    // `languages`: the languages whose voices are got (VoicePacks; empty: none), `gameLanguage` the one the game starts in (any of the six)
+    // -- null: as installed before (install.json, else the players' settings), else Windows' own language
     // `lba1Files`, `lba2Files`: files the player chose for those of the game's not found (a file, or a CD image: the setup window asks --
     // GameInstall.Files), kept for updates
     public static int Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
@@ -240,11 +240,11 @@ internal static partial class GameInstall
                            IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null)
     {
         var before = Updater.Load(target);
+        // (none chosen: no voices of the game's own, LBA2's recordings only; the game's language any of the six, whatever voices are got)
         var chosen = VoicePacks.Normalise(languages ?? before?.Languages ?? VoicePacks.FromSettings(target) ?? new[] { VoicePacks.Default() });
-        if (chosen.Length == 0) chosen = new[] { VoicePacks.Default() };
-        var playIn = VoicePacks.Find(gameLanguage ?? before?.GameLanguage)?.Code is { } g && chosen.Contains(g) ? g
-            : chosen.Contains(VoicePacks.Default()) ? VoicePacks.Default() : chosen[0];
-        log($"languages: {string.Join(", ", chosen.Select(c => VoicePacks.Find(c)!.English))}; the game in {VoicePacks.Find(playIn)!.English}");
+        var playIn = VoicePacks.Find(gameLanguage ?? before?.GameLanguage)?.Code
+            ?? (chosen.Length == 0 || chosen.Contains(VoicePacks.Default()) ? VoicePacks.Default() : chosen[0]);
+        log($"languages: {(chosen.Length == 0 ? "no voices" : "voices in " + string.Join(", ", chosen.Select(c => VoicePacks.Find(c)!.English)))}; the game in {VoicePacks.Find(playIn)!.English}");
         if (!IsLba1Folder(lba1)) throw new InvalidDataException(Tx.F("{0} isn't an LBA1 game folder (it needs SCENE.HQR, LBA_GRI.HQR, LBA_BLL.HQR, LBA_BRK.HQR and RESS.HQR).", lba1));
         if (!IsLba2Folder(lba2)) throw new InvalidDataException(Tx.F("{0} isn't an LBA2 game folder (it needs RESS.HQR, SCENE.HQR and BODY.HQR).", lba2));
         Directory.CreateDirectory(target);
@@ -610,7 +610,7 @@ internal static partial class GameInstall
             s.CopyTo(f);
         }
         var voices = InstallVoices(target, retailText, packs, log);
-        VoicePacks.WriteGameLanguage(target, playIn, log);
+        VoicePacks.WriteGameLanguage(target, playIn, chosen, log);
         File.WriteAllText(Path.Combine(target, "portable.txt"), $"{Title} keeps its saves and settings in this folder.\n");
         // (the race track build's own keepsakes -- the files as they were before it, its .bak copies -- of no use to the game: a reinstall
         // copies LBA2's files in afresh)

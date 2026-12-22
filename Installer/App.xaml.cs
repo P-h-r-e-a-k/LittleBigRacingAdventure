@@ -18,8 +18,8 @@ public partial class App : Application
         Tx.Start(e.Args is [var verb, var folder, ..] && verb.StartsWith("--") ? folder : null);
         LBAAssembler.Terrain.TrackWords.Translate = Tx.T;
         // (--install <LBA1> <LBA2> <folder> [<LBA1 music folder> [<LBA2 menu music folder>]]: as the setup window's questions choose them;
-        // "" for none. [--languages EN,SP] the voices to get, [--game-language SP] the one the game starts in: by default as installed
-        // before, else Windows' own language -- VoicePacks)
+        // "" for none. [--languages EN,SP] the voices to get (none: "--languages none"), [--game-language SP] the one the game starts in, any of
+        // the six: by default as installed before, else Windows' own language -- VoicePacks)
         var options = new List<string>(e.Args);
         string? Option(string name)
         {

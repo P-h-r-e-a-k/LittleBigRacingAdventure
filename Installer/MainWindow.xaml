@@ -65,11 +65,12 @@
             <TextBlock x:Name="TargetLabel" Grid.Row="2" VerticalAlignment="Center" TextWrapping="Wrap"/>
             <TextBox x:Name="TargetBox" Grid.Row="2" Grid.Column="1" Margin="0,4"/>
             <Button x:Name="Browse3" Grid.Row="2" Grid.Column="2" Margin="8,4,0,4" Click="Browse_Click" Tag="TargetBox"/>
-            <!-- the languages whose voices are got (VoicePacks: one download each), and the one the game starts in: filled in by MainWindow.xaml.cs -->
-            <TextBlock x:Name="LanguagesLabel" Grid.Row="3" VerticalAlignment="Top" Margin="0,12,0,0" TextWrapping="Wrap"/>
-            <WrapPanel x:Name="LanguageBoxes" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0"/>
-            <TextBlock x:Name="PlayInLabel" Grid.Row="4" VerticalAlignment="Top" Margin="0,8,0,0" TextWrapping="Wrap"/>
-            <WrapPanel x:Name="PlayInButtons" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0"/>
+            <!-- the language the game starts in (its words: any of the six), and the languages whose voices are got (VoicePacks: one download
+                 each, any of them or none): filled in by MainWindow.xaml.cs -->
+            <TextBlock x:Name="PlayInLabel" Grid.Row="3" VerticalAlignment="Top" Margin="0,12,0,0" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="PlayInButtons" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0"/>
+            <TextBlock x:Name="LanguagesLabel" Grid.Row="4" VerticalAlignment="Top" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="LanguageBoxes" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,8,0,0"/>
             <TextBlock x:Name="LanguageNote" Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Foreground="#8F9AB2" TextWrapping="Wrap"/>
         </Grid>
         <StackPanel Grid.Row="2" Margin="0,12,0,8">

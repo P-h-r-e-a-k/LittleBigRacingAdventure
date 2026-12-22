@@ -83,8 +83,8 @@ public partial class MainWindow : Window
         Lba2Box.ToolTip = Tx.T("The folder with LBA2's RESS.HQR, SCENE.HQR and BODY.HQR");
         Browse1.Content = Browse2.Content = Browse3.Content = Tx.T("Browse…");
         TargetLabel.Text = Tx.T("Install into");
-        LanguagesLabel.Text = Tx.T("Languages");
-        PlayInLabel.Text = Tx.T("Play in");
+        LanguagesLabel.Text = Tx.T("Voices to install");
+        PlayInLabel.Text = Tx.T("Game language");
         ShortcutBox.Content = Tx.T("Put a shortcut on the desktop");
         PlayButton.Content = Tx.T("Play");
         InstallButton.Content = Tx.T("Install");
@@ -105,8 +105,9 @@ public partial class MainWindow : Window
     private Func<string> status = () => "";
     private void Say(Func<string> what) { status = what; Status.Text = what(); }
 
-    // ---- the languages (2026-12-07): a box for each whose voices are got (VoicePacks, one download a language, its size shown), and the
-    // one the game starts in among those ticked
+    // ---- the languages (2026-12-07): the one the game starts in, any of the six (every language's words are in the game), and a box for
+    // each whose voices are got (VoicePacks, one download a language, its size shown) -- only those ticked, none if none is (the user,
+    // 2026-12-22: "We should ask the user on install which audio languages they wish to install and only install the ones they select")
     private readonly Dictionary<string, CheckBox> languageBoxes = new();
     private readonly Dictionary<string, RadioButton> playInButtons = new();
     private bool presetting, languagesTouched;
@@ -120,7 +121,7 @@ public partial class MainWindow : Window
             box.Unchecked += (_, _) => LanguagesChanged(touched: true);
             LanguageBoxes.Children.Add(box);
             languageBoxes[l.Code] = box;
-            var radio = new RadioButton { Content = l.Native, GroupName = "PlayIn", Foreground = Foreground, Margin = new Thickness(0, 2, 18, 4), Visibility = Visibility.Collapsed };
+            var radio = new RadioButton { Content = l.Native, GroupName = "PlayIn", Foreground = Foreground, Margin = new Thickness(0, 2, 18, 4) };
             radio.Checked += (_, _) => LanguagesChanged(touched: true);
             PlayInButtons.Children.Add(radio);
             playInButtons[l.Code] = radio;
@@ -134,11 +135,11 @@ public partial class MainWindow : Window
     private void PresetLanguages(string folder)
     {
         var info = HasGame(folder) ? Updater.Load(folder) : null;
+        // (a game installed with no voices of its own keeps none; one installed before the choice: its players' languages)
         var codes = VoicePacks.Normalise(info?.Languages ?? (HasGame(folder) ? VoicePacks.FromSettings(folder) : null) ?? new[] { Tx.Code });
-        if (codes.Length == 0) codes = new[] { Tx.Code };
         presetting = true;
         foreach (var (code, box) in languageBoxes) box.IsChecked = codes.Contains(code);
-        var play = info?.GameLanguage is { } g && codes.Contains(g) ? g : codes.Contains(Tx.Code) ? Tx.Code : codes[0];
+        var play = VoicePacks.Find(info?.GameLanguage)?.Code ?? (codes.Length == 0 || codes.Contains(Tx.Code) ? Tx.Code : codes[0]);
         playInButtons[play].IsChecked = true;
         presetting = false;
         LanguagesChanged();
@@ -146,26 +147,24 @@ public partial class MainWindow : Window
 
     private string[] ChosenLanguages => VoicePacks.All.Where(l => languageBoxes[l.Code].IsChecked == true).Select(l => l.Code).ToArray();
 
-    private string PlayIn => ChosenLanguages.FirstOrDefault(c => playInButtons[c].IsChecked == true) ?? ChosenLanguages.FirstOrDefault() ?? Tx.Code;
+    private string PlayIn => VoicePacks.All.FirstOrDefault(l => playInButtons[l.Code].IsChecked == true)?.Code ?? Tx.Code;
 
     private void LanguagesChanged(bool touched = false)
     {
         if (presetting) return;
         if (touched) languagesTouched = true;
         var chosen = ChosenLanguages;
-        foreach (var (code, radio) in playInButtons) radio.Visibility = chosen.Contains(code) ? Visibility.Visible : Visibility.Collapsed;
-        // (the language played in unticked: another ticked one)
-        if (chosen.Length > 0 && !chosen.Any(c => playInButtons[c].IsChecked == true))
+        if (!playInButtons.Values.Any(r => r.IsChecked == true))
         {
             presetting = true;
-            playInButtons[chosen.Contains(Tx.Code) ? Tx.Code : chosen[0]].IsChecked = true;
+            playInButtons[Tx.Code].IsChecked = true;
             presetting = false;
         }
         var bytes = chosen.Sum(c => VoicePacks.Packs.TryGetValue(c, out var p) ? p.Bytes : 0);
-        LanguageNote.Text = chosen.Length == 0 ? Tx.T("Choose at least one language.")
-            : VoicePacks.Packs.Count == 0 ? Tx.T("This setup has no voices of its own: the game speaks with Little Big Adventure 2's voices only.")
+        LanguageNote.Text = VoicePacks.Packs.Count == 0 ? Tx.T("This setup has no voices of its own: the game speaks with Little Big Adventure 2's voices only.")
+            : chosen.Length == 0 ? Tx.T("No voices ticked: the game speaks with Little Big Adventure 2's own voices only (English, French, German); its new lines are shown, not spoken.")
             : Tx.F("The voices of each language ticked are downloaded as the game installs: {0} in all.", VoicePacks.ShownSize(bytes)) + " " +
-              Tx.T("Every language's words are always in the game, and its voices can be in any language ticked, whatever the words' (its Options, Language).");
+              Tx.T("The voices start in the game's language if it's ticked, else in the first one ticked; the game's Options, Language can change them, and shows a language not installed as (download required).");
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
@@ -188,7 +187,6 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(target)) { AskBox.Tell(this, Tx.T("Choose a folder to install into.")); return; }
         var languages = ChosenLanguages;
         var playIn = PlayIn;
-        if (languages.Length == 0) { AskBox.Tell(this, Tx.T("Choose at least one language.")); return; }
         if (Directory.Exists(target) && Directory.EnumerateFileSystemEntries(target).Any() && !File.Exists(Path.Combine(target, GameInstall.MenuFile))
             && AskBox.Ask(this, Tx.F("{0} isn't empty. Install into it anyway?", target), Tx.T("Install"), Tx.T("Cancel")) != 0) return;
         // The games' files the install takes that aren't in their folders, nor where their releases keep the rest, nor on a CD image there:
