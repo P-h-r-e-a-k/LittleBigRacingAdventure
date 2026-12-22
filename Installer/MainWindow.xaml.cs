@@ -165,7 +165,7 @@ public partial class MainWindow : Window
         LanguageNote.Text = chosen.Length == 0 ? Tx.T("Choose at least one language.")
             : VoicePacks.Packs.Count == 0 ? Tx.T("This setup has no voices of its own: the game speaks with Little Big Adventure 2's voices only.")
             : Tx.F("The voices of each language ticked are downloaded as the game installs: {0} in all.", VoicePacks.ShownSize(bytes)) + " " +
-              Tx.T("Every language's words are always in the game (its Options, Language).");
+              Tx.T("Every language's words are always in the game, and its voices can be in any language ticked, whatever the words' (its Options, Language).");
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
