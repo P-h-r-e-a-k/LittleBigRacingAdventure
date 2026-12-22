@@ -107,6 +107,7 @@
     <EmbeddedResource Include="$(Lba)\docs\racetrack\celebration_track_plan.json" LogicalName="RaceTrackPlan.Celebration.json" />
     <!-- the race items' sounds, as LBA Assembler carries them: the race track build writes them into the game folder (RaceSounds) -->
     <EmbeddedResource Include="$(Lba)\sounds\**\*.mp3;$(Lba)\sounds\**\*.wav" LogicalName="RaceSounds/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Lba)\Assets\Postcards\*.BMP" LogicalName="Postcards/%(Filename)%(Extension)" />
     <!-- the ballroom's waltz, made from a recording (Classicals.de, CC BY 4.0: music\BALLROOM.OGG), and its licence, as LBA Assembler
          carries them: the story's build puts both into the game folder with a note of the credit (BallroomMusic) -->
     <EmbeddedResource Include="$(Lba)\music\*.ogg;$(Lba)\music\*.txt" LogicalName="Music/%(Filename)%(Extension)" />
