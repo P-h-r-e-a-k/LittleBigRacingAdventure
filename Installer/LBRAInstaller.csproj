@@ -113,8 +113,9 @@
     <EmbeddedResource Include="$(Lba)\music\*.ogg;$(Lba)\music\*.txt" LogicalName="Music/%(Filename)%(Extension)" />
     <!-- the story's own films (films\FERRY<n>D.SMK, FERRY<n>C.SMK, SPELL1.SMK), as LBA Assembler carries them: the story's build puts them
          into the game folder's VIDEO\ (FerryFilms), where the engine plays a ferry's in a crossing film's place and the lighthouse's spell
-         by name -->
-    <EmbeddedResource Include="$(Lba)\films\*.SMK" LogicalName="Films/%(Filename)%(Extension)" />
+         by name. In a library of their own, LBRAFilms.dll: a single file keeps a DLL compressed only if that saves a quarter of it, and with
+         the films inside the setup's own it was kept whole, 29 MB larger (2026-12-23) -->
+    <ProjectReference Include="$(Lba)\films\LBRAFilms.csproj" />
     <!-- the 1996 demo's School of Magic, as LBA Assembler carries it: the race track build puts it into the game (Demo96Rooms) -->
     <EmbeddedResource Include="$(Lba)\Demo96\rooms.zip" LogicalName="Demo96/rooms.zip" />
     <!-- the game: LBA Assembler's engine (statically linked), built by build.ps1 -->
