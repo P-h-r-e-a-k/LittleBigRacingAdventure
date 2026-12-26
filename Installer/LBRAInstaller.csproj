@@ -111,7 +111,7 @@
     <!-- the ballroom's waltz, made from a recording (Classicals.de, CC BY 4.0: music\BALLROOM.OGG), and its licence, as LBA Assembler
          carries them: the story's build puts both into the game folder with a note of the credit (BallroomMusic) -->
     <EmbeddedResource Include="$(Lba)\music\*.ogg;$(Lba)\music\*.txt" LogicalName="Music/%(Filename)%(Extension)" />
-    <!-- the story's own films (films\FERRY<n>D.SMK, FERRY<n>C.SMK, SPELL1.SMK), as LBA Assembler carries them: the story's build puts them
+    <!-- the story's own films (films\FERRY<n>D.MPG, FERRY<n>C.MPG, SPELL1.MPG), as LBA Assembler carries them: the story's build puts them
          into the game folder's VIDEO\ (FerryFilms), where the engine plays a ferry's in a crossing film's place and the lighthouse's spell
          by name. In a library of their own, LBRAFilms.dll: a single file keeps a DLL compressed only if that saves a quarter of it, and with
          the films inside the setup's own it was kept whole, 29 MB larger (2026-12-23) -->
