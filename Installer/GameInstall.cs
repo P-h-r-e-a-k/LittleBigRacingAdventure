@@ -484,30 +484,18 @@ internal static partial class GameInstall
         var storyDir = Path.Combine(target, StoryFolder);
         if (Directory.Exists(storyDir)) Directory.Delete(storyDir, true);
         Directory.CreateDirectory(storyDir);
-        // (the home bed's duvet: its fold= and cover= lines, as LBA Assembler's own story set has them -- RaceTrackService.CarFileWriter. Without
-        // them the duvet never folds back and is drawn under Twinsen: the user, 2026-12-13, "Twinsen under the duvet doesn't work")
+        // (what the set has from the built game -- the duvet's fold= and cover= lines, the Francos' lifts' grates and their refinery's gate, De La
+        // Fontaine's airship, the Moon's things seen from round their own scene -- the story set's own writer gathers (RaceCarEngineFile.
+        // BuiltKeys), the same for LBA Assembler's Play as here. This had a list of its own, and each part was missing from a release until it
+        // was thought of here too: the duvet, 2026-12-13; the grates, 12-14; the sewer lift, 12-15; the airship, the gate and the Moon's
+        // Gallery round its people, 12-28)
         var storySetup = Setup();
-        storySetup.DuvetKeys = LBAAssembler.Terrain.Citadel.HouseDuvet.Keys(target);
-        // (and the rest of what LBA Assembler's own story set has from the built game -- RaceTrackService.CarFileWriter: the Francos'
-        // lifts' grates going down with their plates (follow_decor=), Twinsen's plain greetings on Citadel (opener_plain=), and whom he
-        // never opens to on the Elevator Platform (God on his cloud). Missing here, the update test of 2026-12-14's afternoon release
-        // had the grates staying up as the lifts went down)
-        storySetup.TunnelGrateKeys = LBAAssembler.Terrain.RaceTrackStory.TunnelGrateKeys(target);
-        storySetup.PlainGreetingKeys = LBAAssembler.Terrain.RaceTrackStory.OpenerPlainKeys(target);
-        storySetup.QuietKeys = LBAAssembler.Terrain.RaceTrackStory.OpenerQuietKeys(target);
-        // (the sewer lift by the storm track's start line, raised out of its pit in the town circuit's file: its plate, its point and its zones
-        // up with it -- RaceTrackSewerLift.Keys, as LBA Assembler's RaceTrackService writes them; without them, an installed game's lift stood
-        // at the game's height under the raised ground, found by the 2026-12-15 release's key check)
-        storySetup.SewerLiftKeys = LBAAssembler.Terrain.RaceTrackSewerLift.Keys(target);
-        // (the Emerald Moon's petanque player seen from the cubes round his own -- far_actor=, RaceTrackStory.MoonBowlerKeys, as LBA
-        // Assembler's RaceTrackService writes it)
-        storySetup.FarActorKeys = LBAAssembler.Terrain.RaceTrackStory.MoonBowlerKeys(target);
-        log($"Story Mode: the Francos' lifts' grates: {(storySetup.TunnelGrateKeys is { } grateLines ? grateLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0)} follow_decor= lines; " +
-            $"Twinsen's plain greetings: {(storySetup.PlainGreetingKeys is null ? "none" : "written")}; the quiet ones: {(storySetup.QuietKeys is null ? "none" : "written")}; " +
-            $"the sewer lift: {(storySetup.SewerLiftKeys is { } liftLines ? $"{liftLines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length} lines" : "as the game has it")}; " +
-            $"the moon's petanque player from round his cube: {(storySetup.FarActorKeys is null ? "none" : "written")}");
-        storySetup.WriteStorySet(Path.Combine(storyDir, "story.txt"), info,
+        storySetup.WriteStorySet(Path.Combine(storyDir, "story.txt"), info, target,
             extra: island => StoryUnlocks.Where(u => u.Island == island).Select(u => $"{u.Key}={u.Id}"));
+        // (the engine's own names for them: setup.log says what each wrote, and which wrote nothing)
+        var storyLines = File.ReadAllLines(Path.Combine(storyDir, "story.txt"));
+        log("Story Mode: from the built game: " + string.Join(", ", new[] { "cover", "follow_decor", "swing_gate", "car_ferry", "ferry_pilot", "far_actor", "far_flight" }
+            .Select(k => (Key: k, Count: storyLines.Count(l => l.StartsWith(k + "=")))).Select(k => $"{k.Count} {k.Key}= line{(k.Count == 1 ? "" : "s")}{(k.Count == 0 ? " (WARNING)" : "")}")));
         if (!File.ReadLines(Path.Combine(storyDir, "story.txt")).Any(l => l.StartsWith("cover=")))
             log("Story Mode: WARNING: the home bed's duvet has no cover= line in story.txt -- it will be drawn under Twinsen");
         foreach (var written in Directory.GetFiles(storyDir, "*.txt")) StoryRelative(written, target);
