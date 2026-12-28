@@ -61,6 +61,48 @@ internal static class Shortcut
         return true;
     }
 
+    // The shortcuts to the game of `installDir` given the icon it has now, `icon`, where they still name another icon file of that folder:
+    // one made before 2026-11-25 names pumpkin.ico, the game's icon until then, and an update never touched it -- so the exe, its window
+    // and the taskbar had Twinsen, the desktop and Task Manager the pumpkin (the user, 2026-12-28: "in taskmgr still shows as our old
+    // pumpkin icon"). The desktop's, and the ones made from it: the taskbar's pins and the Start menu's. An icon from anywhere else is the
+    // player's own choice and stays; another install's shortcut isn't touched. Returns how many were changed.
+    public static int Reicon(string installDir, string icon)
+    {
+        if (!File.Exists(icon)) return 0;
+        var folders = new List<string> { DesktopFolder() };
+        if (Environment.GetEnvironmentVariable("LBRA_DESKTOP_DIR") is not { Length: > 0 })
+        {
+            folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"));
+            folders.Add(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+        }
+        var dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir)) + Path.DirectorySeparatorChar;
+        bool Ours(string file) => file.Length > 0 && Path.IsPathFullyQualified(file) && Path.GetFullPath(file).StartsWith(dir, StringComparison.OrdinalIgnoreCase);
+        var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows Script Host isn't there.");
+        dynamic shell = Activator.CreateInstance(type)!;
+        var changed = 0;
+        try
+        {
+            foreach (var path in folders.Where(Directory.Exists).SelectMany(f => Directory.EnumerateFiles(f, "*.lnk")).ToList())
+            {
+                dynamic link = shell.CreateShortcut(path);
+                try
+                {
+                    var now = (string)link.IconLocation;
+                    var file = now.LastIndexOf(',') is var comma and >= 0 ? now[..comma] : now;
+                    if (!Ours((string)link.TargetPath) || !Ours(file) || !file.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(Path.GetFullPath(file), Path.GetFullPath(icon), StringComparison.OrdinalIgnoreCase)) continue;
+                    link.IconLocation = icon + ",0";
+                    link.Save();
+                    GameIcon.Refresh(path);
+                    changed++;
+                }
+                finally { Marshal.FinalReleaseComObject(link); }
+            }
+        }
+        finally { Marshal.FinalReleaseComObject(shell); }
+        return changed;
+    }
+
     public static void Desktop(string target, string name, string? icon = null)
     {
         var path = Path.Combine(DesktopFolder(), name + ".lnk");

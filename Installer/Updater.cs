@@ -162,6 +162,8 @@ internal static class Updater
         catch (Exception e) { log("the desktop shortcut not renamed: " + e.Message); }
         try { if (Shortcut.Repoint(Path.Combine(installDir, GameInstall.OldGameExe), Path.Combine(installDir, GameInstall.GameExe), GameInstall.Title)) log($"the desktop shortcut now starts {GameInstall.GameExe}"); }
         catch (Exception e) { log("the desktop shortcut not changed: " + e.Message); }
+        try { if (Shortcut.Reicon(installDir, Path.Combine(installDir, GameInstall.IconFile)) is > 0 and var icons) log($"the game's icon given to {icons} shortcut{(icons == 1 ? "" : "s")} that had an old one"); }
+        catch (Exception e) { log("the shortcut's icon not changed: " + e.Message); }
     }
 
     private static void TryDelete(string path)
