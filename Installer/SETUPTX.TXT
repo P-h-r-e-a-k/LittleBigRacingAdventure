@@ -69,6 +69,7 @@ Install into a folder of its own, not into a game's folder. | Installe dans un d
 Copying LBA2's data | Copie des données de LBA2 | Daten von LBA2 werden kopiert | Copiando los datos de LBA2 | Copia dei dati di LBA2 | Copiando os dados do LBA2
 Copying LBA2's data: {0} | Copie des données de LBA2 : {0} | Daten von LBA2 werden kopiert: {0} | Copiando los datos de LBA2: {0} | Copia dei dati di LBA2: {0} | Copiando os dados do LBA2: {0}
 Copying LBA1's data | Copie des données de LBA1 | Daten von LBA1 werden kopiert | Copiando los datos de LBA1 | Copia dei dati di LBA1 | Copiando os dados do LBA1
+Checking the race tracks | Vérification des circuits | Die Rennstrecken werden geprüft | Comprobando las pistas | Verifica delle piste | Verificando as pistas
 Building the race tracks | Construction des circuits | Die Rennstrecken werden gebaut | Construyendo las pistas | Costruzione delle piste | Construindo as pistas
 Building the race tracks: {0:0} % | Construction des circuits : {0:0} % | Die Rennstrecken werden gebaut: {0:0} % | Construyendo las pistas: {0:0} % | Costruzione delle piste: {0:0} % | Construindo as pistas: {0:0} %
 Writing the game | Écriture du jeu | Das Spiel wird geschrieben | Escribiendo el juego | Scrittura del gioco | Gravando o jogo

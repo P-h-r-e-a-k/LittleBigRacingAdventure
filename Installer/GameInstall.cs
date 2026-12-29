@@ -237,8 +237,13 @@ internal static partial class GameInstall
     // GameInstall.Files), kept for updates
     public static int Run(string lba1, string lba2, string target, Action<double, string> progress, Action<string> log, Updater.Source? source = null,
                            string? music = null, string? music2 = null, IReadOnlyList<string>? languages = null, string? gameLanguage = null,
-                           IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null)
+                           IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null, string? asItWas = null)
     {
+        // (an install over a folder an update was stopped half way in -- the setup window's, not an update's own, which has seen to it:
+        // the game as it was back in the folder first, then installed over as any game is)
+        if (asItWas is null)
+            try { Updater.Recover(target, log); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("the game an update stopped half way had kept not put back: " + e.Message); }
         var before = Updater.Load(target);
         // (how long each part took, for setup.log's "times:" lines -- the user, 2026-12-29: "currently updating is very slow")
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -253,6 +258,13 @@ internal static partial class GameInstall
         if (!IsLba2Folder(lba2)) throw new InvalidDataException(Tx.F("{0} isn't an LBA2 game folder (it needs RESS.HQR, SCENE.HQR and BODY.HQR).", lba2));
         Directory.CreateDirectory(target);
         if (Same(target, lba2) || Same(target, lba1)) throw new InvalidDataException(Tx.T("Install into a folder of its own, not into a game's folder."));
+
+        // (the race tracks as the install before this one built them, moved out of the way of the copying -- put back at step 3 if this
+        // build would make the same: BuiltGame. LBRA_BUILD_SKIP=0: built whatever was built before, for a test)
+        var earlier = Environment.GetEnvironmentVariable("LBRA_BUILD_SKIP") == "0" ? null : BuiltGame.Load(target);
+        BuiltGame.MoveAside(target, earlier);
+        var startFiles = BuiltGame.Snapshot(target);
+        Took("looking at the game's folder");
 
         // ---- 1. LBA2
         progress(0.01, Tx.T("Copying LBA2's data"));
@@ -293,7 +305,7 @@ internal static partial class GameInstall
         foreach (var (from, to) in files)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            CopyPlain(from, to);
+            if (!HaveAlready(from, to, target, asItWas)) CopyPlain(from, to);
             done += new FileInfo(from).Length;
             progress(0.01 + 0.44 * done / total, Tx.F("Copying LBA2's data: {0}", Path.GetFileName(to)));
         }
@@ -341,48 +353,79 @@ internal static partial class GameInstall
         var buildWatch = System.Diagnostics.Stopwatch.StartNew();
         // (none of the editor's private special cars in the game: LBA Assembler's RaceTrackService.PrivateCars)
         RaceTrackService.PrivateCars = false;
-        var doing = "";
-        // (the build's parts, by what its progress says it is doing: an island's steps begin with its name, "Desert island (3 of 16) -- ...";
-        // what comes before the first island is the rooms and islands the build makes, what comes after the last its cars and its check)
-        var parts = new List<(string Name, double Seconds)>();
-        var partWatch = System.Diagnostics.Stopwatch.StartNew();
-        var part = "before the islands";
-        void Part(string said)
-        {
-            var dash = said.IndexOf(" \u2014 ", StringComparison.Ordinal);
-            var name = dash > 0 ? said[..dash] : said == RaceTrackService.AfterTracks ? "after the islands" : part;
-            if (name == part) return;
-            parts.Add((part, partWatch.Elapsed.TotalSeconds));
-            partWatch.Restart();
-            part = name;
-        }
         // (the game's texts as the CD has them, before the build adds the mod's: which texts are the mod's, for their voices, step 4)
         var retailText = File.ReadAllBytes(Path.Combine(target, "TEXT.HQR"));
-        var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; Part(p.Doing); progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
-        // (a shared track the build can't make doesn't stop the game: the one it was building when it stopped -- its progress says which --
-        // left out and the rest built again, or all of them where it wasn't one of theirs; the Shared tracks page says so)
         var sharedProblems = new List<string>();
-        while (!result.Ok && shared.Count > 0)
+        // (the same build as the install before, from the same files, and what it made still whole: left as it is)
+        progress(0.5, Tx.T("Checking the race tracks"));
+        var givenFiles = BuiltGame.Snapshot(target);
+        var stamp = BuiltGame.Stamp(target, builds.Select(b => b.Options.Island.Name), log);
+        var asBuilt = BuiltGame.PutBack(target, earlier, stamp, startFiles, givenFiles, asItWas, log);
+        Dictionary<string, (long Length, string Sha)> builtFiles;
+        int checkLeft;
+        Took("checking the race tracks");
+        if (asBuilt)
         {
-            var failed = shared.Where(s => doing.StartsWith(s.Island.Name + " (", StringComparison.Ordinal)).ToList();
-            if (failed.Count == 0) failed = shared.ToList();
-            log($"the build stopped at \"{doing}\" ({result.Summary}): built again without {string.Join(", ", failed.Select(f => f.Track.Name))}");
-            foreach (var f in failed)
-            {
-                sharedProblems.Add($"{f.Track.Name} couldn't be built into the game.");
-                shared.Remove(f);
-                RaceTrackIsland.SharedIslands.Remove(f.Island);
-                builds.RemoveAll(b => b.Options.Island == f.Island);
-            }
-            result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
+            foreach (var line in earlier!.Log) log("  " + line);
+            log(earlier.Summary);
+            checkLeft = earlier.ProblemsLeft;
+            builtFiles = BuiltGame.After(earlier, givenFiles);
         }
-        foreach (var line in result.Log) log("  " + line);
-        if (!result.Ok) throw new InvalidDataException(result.Summary);
-        log(result.Summary);
-        log($"the race tracks: {builds.Count} islands built in {buildWatch.Elapsed.TotalSeconds:0} s");
-        parts.Add((part, partWatch.Elapsed.TotalSeconds));
-        log("times: the race tracks: " + string.Join("; ", parts.Select(p => $"{p.Name} {p.Seconds:0.0} s")));
-        Took("the race tracks");
+        else
+        {
+            BuiltGame.Forget(target, recordToo: true);
+            progress(0.5, Tx.T("Building the race tracks"));
+            // (what the build worked out at length is kept in Update\cache for the next install over this one: LBA Assembler's BuildMemo, which
+            // finds out for itself what each piece depends on. LBRA_BUILD_CACHE=0: nothing kept nor used, for a test)
+            BuildMemo.Folder = Environment.GetEnvironmentVariable("LBRA_BUILD_CACHE") == "0" ? null : Path.Combine(target, Updater.Folder, "cache");
+            var doing = "";
+            // (the build's parts, by what its progress says it is doing: an island's steps begin with its name, "Desert island (3 of 16) -- ...";
+            // what comes before the first island is the rooms and islands the build makes, what comes after the last its cars and its check)
+            var parts = new List<(string Name, double Seconds)>();
+            var partWatch = System.Diagnostics.Stopwatch.StartNew();
+            var part = "before the islands";
+            void Part(string said)
+            {
+                var dash = said.IndexOf(" \u2014 ", StringComparison.Ordinal);
+                var name = dash > 0 ? said[..dash] : said == RaceTrackService.AfterTracks ? "after the islands" : part;
+                if (name == part) return;
+                parts.Add((part, partWatch.Elapsed.TotalSeconds));
+                partWatch.Restart();
+                part = name;
+            }
+            var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; Part(p.Doing); progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
+            // (a shared track the build can't make doesn't stop the game: the one it was building when it stopped -- its progress says which --
+            // left out and the rest built again, or all of them where it wasn't one of theirs; the Shared tracks page says so)
+            while (!result.Ok && shared.Count > 0)
+            {
+                var failed = shared.Where(s => doing.StartsWith(s.Island.Name + " (", StringComparison.Ordinal)).ToList();
+                if (failed.Count == 0) failed = shared.ToList();
+                log($"the build stopped at \"{doing}\" ({result.Summary}): built again without {string.Join(", ", failed.Select(f => f.Track.Name))}");
+                foreach (var f in failed)
+                {
+                    sharedProblems.Add($"{f.Track.Name} couldn't be built into the game.");
+                    shared.Remove(f);
+                    RaceTrackIsland.SharedIslands.Remove(f.Island);
+                    builds.RemoveAll(b => b.Options.Island == f.Island);
+                }
+                result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
+            }
+            foreach (var line in result.Log) log("  " + line);
+            if (!result.Ok) throw new InvalidDataException(result.Summary);
+            log(result.Summary);
+            foreach (var line in BuildMemo.Report()) log(line);
+            BuildMemo.Finished(prune: true);
+            log($"the race tracks: {builds.Count} islands built in {buildWatch.Elapsed.TotalSeconds:0} s");
+            parts.Add((part, partWatch.Elapsed.TotalSeconds));
+            log("times: the race tracks: " + string.Join("; ", parts.Select(p => $"{p.Name} {p.Seconds:0.0} s")));
+            Took("the race tracks");
+            checkLeft = result.Check?.Left ?? 0;
+            builtFiles = BuiltGame.Snapshot(target);
+            // (written down for the next install -- but not a build that left a shared track out: what it was made from isn't what was asked)
+            earlier = stamp is null || sharedProblems.Count > 0 ? null
+                : BuiltGame.Made(givenFiles, builtFiles, stamp, result.Summary, checkLeft, result.Log.ToList(), buildWatch.Elapsed.TotalSeconds);
+            Took("writing down what was built");
+        }
 
         // ---- 4. the game
         progress(0.9, Tx.T("Writing the game"));
@@ -572,7 +615,7 @@ internal static partial class GameInstall
             .Append(Path.Combine(target, MenuFile)).ToList();
         var raceCheck = BuildCheck.RaceFiles(target, raceFiles);
         foreach (var line in raceCheck.Log) log("  " + line);
-        var problems = (result.Check?.Left ?? 0) + raceCheck.Left;
+        var problems = checkLeft + raceCheck.Left;
         log(problems == 0 ? "the game's check: nothing wrong left"
             : $"the game's check: WARNING: {problems} problems left (the {BuildCheck.Tag} lines above) -- the setup window says so");
         Took("the car grid and the race files' check");
@@ -637,6 +680,10 @@ internal static partial class GameInstall
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
                        music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn, lba1Files, lba2Files);
         Took("the updater");
+        // (what the build made, written down last: only an install that got this far is one the next may leave as it is)
+        if (earlier is not null) BuiltGame.Save(target, earlier, startFiles, givenFiles, builtFiles, log);
+        else BuiltGame.Forget(target, recordToo: true);
+        Took("writing down the race tracks");
         // (and how long the program spent making its own code ready to run, in all: part of every figure above)
         log("times: " + string.Join("; ", times) + $"; in all of them, {System.Runtime.JitInfo.GetCompilationTime().TotalSeconds:0.0} s getting the setup's own code ready");
         progress(1, Tx.T("Installed"));
@@ -979,6 +1026,8 @@ internal static partial class GameInstall
         var screen = Path.Combine(target, "SCREEN.HQR");
         var palette = HqrArchive.Open(Path.Combine(target, "RESS.HQR")).Read(0);
         if (palette.Length < 768 || !File.Exists(screen)) throw new InvalidDataException(Tx.T("LBA2's RESS.HQR has no palette, or there is no SCREEN.HQR."));
+        // (the race track build wrote to this file too: as it left it, kept for an install that leaves the build out -- BuiltGame)
+        BuiltGame.Keep(target, screen);
         using var png = typeof(GameInstall).Assembly.GetManifestResourceStream("art/menu.png") ?? throw new InvalidDataException(Tx.T("The installer has no menu picture in it."));
         var frame = System.Windows.Media.Imaging.BitmapFrame.Create(png, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
@@ -1039,6 +1088,28 @@ internal static partial class GameInstall
     }
 
     // (a plain copy -- never a link: a link to the game's own file would be changed by the race track build with it)
+    // A disc image the game's folder has already -- or, in an update, the game as it was (`asItWas`: Updater.KeepGame) -- the same by its
+    // length and its date: not copied again, 700 MB of an update's copying. From the game as it was it comes as a second name for the
+    // one file (a hard link), so that a failed update still finds it there to put back; nothing writes to a disc image.
+    private static bool HaveAlready(string from, string to, string target, string? asItWas)
+    {
+        try
+        {
+            var source = new FileInfo(from);
+            if (source.Length < 100_000_000) return false;
+            bool Same(string path) => new FileInfo(path) is { Exists: true } have && have.Length == source.Length && have.LastWriteTimeUtc == source.LastWriteTimeUtc;
+            if (Same(to)) return true;
+            if (asItWas is null || File.Exists(to)) return false;
+            var kept = Path.Combine(asItWas, Path.GetRelativePath(target, to));
+            if (!Same(kept)) return false;
+            return CreateHardLink(to, kept, IntPtr.Zero);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or PlatformNotSupportedException) { return false; }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateHardLink(string newName, string existing, IntPtr security);
+
     private static void CopyPlain(string from, string to)
     {
         if (File.Exists(to)) { var fi = new FileInfo(to); if (fi.IsReadOnly) fi.IsReadOnly = false; }

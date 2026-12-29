@@ -193,6 +193,7 @@ internal static class Updater
             }
         }
         catch (AbandonedMutexException) { }
+        await RecoverAtCheck(installDir, L);
         try
         {
             var info = Load(installDir) ?? new InstallInfo { InstalledUtc = InstalledTime(installDir) };
@@ -482,8 +483,11 @@ internal static class Updater
                        : $"---- update: setup {OwnVersion} ({Environment.ProcessPath}) into {installDir}");
         // (one at a time: two launches close together each started an update, and the two built the same folder at once, one failing with a
         // message about the island's bodies, 2026-11-01)
-        using var one = new System.Threading.Mutex(false, "LBRA-Update-" + installDir.ToLowerInvariant().Replace('\\', '_').Replace(':', '_'));
+        using var one = new System.Threading.Mutex(false, UpdateMutex(installDir));
         if (!one.WaitOne(0)) { L("another update is running here: this one stops"); return (0, null); }
+        // (an update before this one that was stopped half way left the game in Update\before: back in its folder first)
+        try { Recover(installDir, L); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the game an update stopped half way had kept not put back: " + e.Message); }
         var info = Load(installDir);
         string lba1 = info?.Lba1 ?? "", lba2 = info?.Lba2 ?? "";
         // (a build with the shared tracks keeps the version it is: the site's file it came from)
@@ -539,9 +543,9 @@ internal static class Updater
             {
                 if (failTest && f > 0.5) throw new OverflowException("a test: the update stopped half way");
                 window.Dispatcher.Invoke(() => window.Report(f, what));
-            }, lines.Add, pending, info?.Music, info?.MenuMusic, lba1Files: info?.Lba1Files, lba2Files: info?.Lba2Files));
+            }, lines.Add, pending, info?.Music, info?.MenuMusic, lba1Files: info?.Lba1Files, lba2Files: info?.Lba2Files, asItWas: kept ? before : null));
             File.WriteAllLines(Path.Combine(installDir, "setup.log"), lines);
-            if (kept) try { Directory.Delete(before, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the copy of the game not removed: " + e.Message); }
+            if (kept) DropKept(installDir, before, L);
             foreach (var line in lines.Where(l => l.StartsWith("updates:") || l.StartsWith("the game:") || l.Contains("shortcut") || l.StartsWith(GameInstall.OldGameExe) ||
                                                   LBAAssembler.Terrain.BuildCheck.IsCheckLine(l))) L(line.Trim());
             L($"INSTALLED version {OwnVersion}; User\\ kept");
@@ -598,45 +602,139 @@ internal static class Updater
         return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Where(f => !keep.Any(k => f.StartsWith(k, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static bool KeepGame(string installDir, string before, Action<string> L)
+    // The game as it is, kept until the new one is whole: its files moved to Update\before -- not copied, which took a minute and a half
+    // of an update (1.2 GB; the user, 2026-12-29: "currently updating is very slow") -- so the install that follows is into an empty
+    // folder, as a first install is. Only the game's program is copied: the shortcut still starts something should the PC stop half way.
+    // Update\before.txt says the whole game is in there: an update that finds it at its start was stopped half way (the PC switched off,
+    // the setup closed), and puts the game back first.
+    private const string GoingBack = "Going back";
+    private static string UpdateMutex(string installDir) => "LBRA-Update-" + installDir.ToLowerInvariant().Replace('\\', '_').Replace(':', '_');
+
+    // An update that was stopped half way (the PC switched off, the setup closed) left the game as it was in Update\before, and a
+    // folder with part of a new game in it: the game put back. True when there was one. Called before anything looks at the game's
+    // folder: by an update, by an install over the folder, and by the game's own update check (Check: once the game has closed).
+    public static bool Recover(string installDir, Action<string> L)
     {
+        var before = Path.Combine(installDir, Folder, BeforeFolder);
+        var mark = before + ".txt";
+        if (File.Exists(mark) && Directory.Exists(before))
+        {
+            L("an update before this one stopped half way: the game put back as it was first");
+            if (!PutGameBack(installDir, before, L)) throw new IOException("the game an update stopped half way had kept couldn't be put back");
+            return true;
+        }
+        // (a folder with no such note: a keeping that never finished, or a copy an older setup left -- what the game's folder lacks of
+        // it goes back)
+        if (Directory.Exists(before)) { GiveBack(installDir, before); Directory.Delete(before, true); }
+        if (File.Exists(mark)) File.Delete(mark);
+        return false;
+    }
+
+    // The game's update check finds an update stopped half way: the game that asked can't have started (its files are in
+    // Update\before), so once it has closed -- its program can't be written while it runs -- the game is put back, and its next start
+    // is as it was before the update. Not while an update is running: that game in Update\before is its own.
+    private static async Task RecoverAtCheck(string installDir, Action<string> L)
+    {
+        if (!File.Exists(Path.Combine(installDir, Folder, BeforeFolder) + ".txt")) return;
+        using var one = new System.Threading.Mutex(false, UpdateMutex(installDir));
+        bool mine;
+        try { mine = one.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }
+        if (!mine) return;
         try
         {
-            if (Directory.Exists(before)) Directory.Delete(before, true);
+            var exes = new[] { GameInstall.GameExe, GameInstall.OldGameExe }.Select(e => Path.Combine(installDir, e)).ToList();
+            for (var waited = 0; exes.Any(Running) && waited < 30; waited++) await Task.Delay(1000);
+            if (exes.Any(Running)) { L("an update before this one stopped half way; the game is still open: put back at its next start"); return; }
+            Recover(installDir, L);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the game an update stopped half way had kept not put back: " + e.Message); }
+        finally { one.ReleaseMutex(); }
+    }
+
+    private static bool KeepGame(string installDir, string before, Action<string> L)
+    {
+        var mark = before + ".txt";
+        try
+        {
+            Recover(installDir, L);
             var files = 0;
             foreach (var file in GameFiles(installDir).ToList())
             {
                 var to = Path.Combine(before, Path.GetRelativePath(installDir, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Copy(file, to);
+                if (string.Equals(Path.GetFileName(file), GameInstall.GameExe, StringComparison.OrdinalIgnoreCase)) File.Copy(file, to);
+                else File.Move(file, to);
                 files++;
             }
+            File.WriteAllText(mark, $"The game as it was before the update to {OwnVersion}, until that update is whole.\n");
             L($"the game kept in {before} ({files} files) until the update is whole");
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // (some of it moved and the rest not: all of it back where it was, and the update goes on over it as an install does; were
+            // even that to fail, the update stops here with the game's files in the two folders, for the next one to bring together)
             L("the game not kept (the update goes on without it): " + e.Message);
-            try { if (Directory.Exists(before)) Directory.Delete(before, true); } catch (Exception f) when (f is IOException or UnauthorizedAccessException) { }
+            GiveBack(installDir, before);
+            Directory.Delete(before, true);
             return false;
         }
+    }
+
+    // Every file in `before` the game's folder has none of, moved back to it; how many
+    private static int GiveBack(string installDir, string before)
+    {
+        var files = 0;
+        if (!Directory.Exists(before)) return 0;
+        foreach (var file in Directory.EnumerateFiles(before, "*", SearchOption.AllDirectories).ToList())
+        {
+            var to = Path.Combine(installDir, Path.GetRelativePath(before, file));
+            if (File.Exists(to)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            File.Move(file, to);
+            files++;
+        }
+        return files;
+    }
+
+    // The update whole: what the game's folder had that the new install didn't write (a file an older version left, one the player put
+    // there) stays in it, as it did when updates were installed over the files; the rest of the game as it was is of no more use
+    private static void DropKept(string installDir, string before, Action<string> L)
+    {
+        try
+        {
+            File.Delete(before + ".txt");
+            var back = GiveBack(installDir, before);
+            Directory.Delete(before, true);
+            if (back > 0) L($"{back} files of the folder's that the new game has none of left in it");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { L("the copy of the game not removed: " + e.Message); }
     }
 
     private static bool PutGameBack(string installDir, string before, Action<string> L)
     {
         try
         {
-            foreach (var file in GameFiles(installDir).ToList())
-                if (!File.Exists(Path.Combine(before, Path.GetRelativePath(installDir, file)))) File.Delete(file);
+            // (the new game's files first, those the old one has none of -- unless this is a putting back that was itself stopped half
+            // way: the files already back are in the folder and no more in `before`, and are not the new game's)
+            var mark = before + ".txt";
+            var again = File.Exists(mark) && File.ReadAllText(mark).StartsWith(GoingBack, StringComparison.Ordinal);
+            if (!again)
+                foreach (var file in GameFiles(installDir).ToList())
+                    if (!File.Exists(Path.Combine(before, Path.GetRelativePath(installDir, file)))) File.Delete(file);
+            File.WriteAllText(mark, GoingBack + ": the game as it was before an update that failed, on its way back to its folder.\n");
             var files = 0;
             foreach (var file in Directory.EnumerateFiles(before, "*", SearchOption.AllDirectories).ToList())
             {
                 var to = Path.Combine(installDir, Path.GetRelativePath(before, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Copy(file, to, true);
+                // (taken away first: a disc image there may be this very file under its second name -- GameInstall.HaveAlready)
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(file, to);
                 files++;
             }
             Directory.Delete(before, true);
+            File.Delete(mark);
             L($"the game put back as it was ({files} files)");
             return true;
         }

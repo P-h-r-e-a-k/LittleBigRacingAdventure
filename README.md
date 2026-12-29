@@ -68,6 +68,21 @@ The game updates from the newest release on GitHub, <https://github.com/P-h-r-e-
   `--update` reinstalls into the same folder from the stored LBA1 and LBA2 folders with a small progress window, keeps `User\` (saves,
   settings, best laps), becomes `Update\LBRA-Setup.exe`, records the file it came from and starts `LBRA.exe` again. If the stored folders
   are gone it says so and opens the setup window, filled in.
+- **What an update leaves out**: it moves the game's files to `Update\before` (it doesn't copy them) and installs into the emptied
+  folder, so an updated game is file for file what a new install is; what the folder had that the new game has none of goes back
+  afterwards. If the update fails, the game is moved back as it was; one stopped half way (the PC switched off) is put back by
+  whichever comes first of the game's next update check (once the game, which can't start, has closed: it starts the time after),
+  the next update and an install over the folder (`Update\before.txt` says the whole game is in there). The race track build writes down what it was
+  made from and what it made (`Update\built.json`: the build's own code and the files the setup carries for it, read from the
+  program itself, and the SHA-256 of every file of LBA2's and LBA1's it was given and of every file it wrote). An install over it
+  whose build would be the same -- a new engine, a new setup, a voice -- finds the built files whole and leaves the build out
+  ("Checking the race tracks"); anything else and it builds. A build that does run keeps what it worked out at length (the rendered
+  bricks, the racing lines, the synthesised sounds) in `Update\cache`, each piece under a key made of the code that makes it and
+  everything that code can see, so a piece whose code and inputs didn't change isn't worked out again, and one that did is (LBA
+  Assembler's `Terrain\BuildMemo.cs`). Both can be deleted at any time; a damaged or stale file in either is noticed and that part
+  built afresh. `setup.log` says what was kept and how long each part took ("the race tracks: ...", "build cache: ...", "times: ...").
+  For tests: `LBRA_BUILD_SKIP=0` builds whatever was built before, `LBRA_BUILD_CACHE=0` neither keeps nor uses the cache, and
+  `LBA_BUILD_CACHE_CHECK=1` works every kept piece out again and stops on a difference.
 - Every step goes to `Update\update.log`.
 - For tests only: `LBRA_UPDATE_URL` (or `--update-url`) points the check at a server on `http://localhost` / `127.0.0.1` (nothing else
   is taken), `LBRA_UPDATE_NO_RELAUNCH=1` leaves the game closed after an update, `LBRA_DESKTOP_DIR` stands in for the desktop. A
@@ -352,7 +367,8 @@ the same for a test build or the editor's story folder.
 ## Where things are
 
 - `Installer\` - the installer (WPF): `GameInstall.cs` is the install, `MainWindow.xaml` its window, `Updater.cs` the update check and
-  `--update`, `UpdateWindows.cs` the "Install it now?" question and the update's progress window.
+  `--update`, `UpdateWindows.cs` the "Install it now?" question and the update's progress window, `BuiltGame.cs` the record of the
+  race track build that lets an install leave it out.
 - `Game\menu.png` - the menu's backdrop, drawn by `tools\make_art.ps1` (no retail art in it).
 - The engine side lives in LBA Assembler: `native\lba2-classic-community\SOURCES\RACEGAME.CPP` (the menu, Track select's code, track list and car grid, the difficulty page, the
   car page and its locked car, the congratulations and their fireworks, best times, the qualifying choice, the power-up and controls
