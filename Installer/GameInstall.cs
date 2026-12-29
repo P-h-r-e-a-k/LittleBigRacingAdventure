@@ -240,6 +240,10 @@ internal static partial class GameInstall
                            IReadOnlyList<string>? lba1Files = null, IReadOnlyList<string>? lba2Files = null)
     {
         var before = Updater.Load(target);
+        // (how long each part took, for setup.log's "times:" lines -- the user, 2026-12-29: "currently updating is very slow")
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var times = new List<string>();
+        void Took(string what) { times.Add($"{what} {clock.Elapsed.TotalSeconds:0.0} s"); clock.Restart(); }
         // (none chosen: no voices of the game's own, LBA2's recordings only; the game's language any of the six, whatever voices are got)
         var chosen = VoicePacks.Normalise(languages ?? before?.Languages ?? VoicePacks.FromSettings(target) ?? new[] { VoicePacks.Default() });
         var playIn = VoicePacks.Find(gameLanguage ?? before?.GameLanguage)?.Code
@@ -311,6 +315,7 @@ internal static partial class GameInstall
         try { MenuMusicInto(lba2, target, log, music2); }
         catch (Exception e) { log($"LBA2's menu music: WARNING: left out: {e}"); }
         RetailFromDisc(images.Select(f => f.From).FirstOrDefault(), files.Select(f => f.To).ToList(), log);
+        Took("LBA2's data");
 
         // ---- 2. LBA1
         progress(0.45, Tx.T("Copying LBA1's data"));
@@ -319,6 +324,7 @@ internal static partial class GameInstall
         Lba1Files(lba1, lba1Target, lba1Files, log);
         // (the voices of the languages chosen: got now, before the long build, so a slow download shows early -- put in at step 4)
         var packs = VoicePacks.Fetch(target, chosen, (f, what) => progress(0.46 + 0.04 * f, what), log);
+        Took("LBA1's data and the voice packs");
 
         // ---- 3. the race tracks
         progress(0.5, Tx.T("Building the race tracks"));
@@ -336,9 +342,23 @@ internal static partial class GameInstall
         // (none of the editor's private special cars in the game: LBA Assembler's RaceTrackService.PrivateCars)
         RaceTrackService.PrivateCars = false;
         var doing = "";
+        // (the build's parts, by what its progress says it is doing: an island's steps begin with its name, "Desert island (3 of 16) -- ...";
+        // what comes before the first island is the rooms and islands the build makes, what comes after the last its cars and its check)
+        var parts = new List<(string Name, double Seconds)>();
+        var partWatch = System.Diagnostics.Stopwatch.StartNew();
+        var part = "before the islands";
+        void Part(string said)
+        {
+            var dash = said.IndexOf(" \u2014 ", StringComparison.Ordinal);
+            var name = dash > 0 ? said[..dash] : said == RaceTrackService.AfterTracks ? "after the islands" : part;
+            if (name == part) return;
+            parts.Add((part, partWatch.Elapsed.TotalSeconds));
+            partWatch.Restart();
+            part = name;
+        }
         // (the game's texts as the CD has them, before the build adds the mod's: which texts are the mod's, for their voices, step 4)
         var retailText = File.ReadAllBytes(Path.Combine(target, "TEXT.HQR"));
-        var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
+        var result = RaceTrackService.Build(target, builds, new Direct<RaceTrackService.BuildProgress>(p => { doing = p.Doing; Part(p.Doing); progress(0.5 + 0.4 * p.Done, Tx.F("Building the race tracks: {0:0} %", 100 * p.Done)); }));
         // (a shared track the build can't make doesn't stop the game: the one it was building when it stopped -- its progress says which --
         // left out and the rest built again, or all of them where it wasn't one of theirs; the Shared tracks page says so)
         var sharedProblems = new List<string>();
@@ -360,6 +380,9 @@ internal static partial class GameInstall
         if (!result.Ok) throw new InvalidDataException(result.Summary);
         log(result.Summary);
         log($"the race tracks: {builds.Count} islands built in {buildWatch.Elapsed.TotalSeconds:0} s");
+        parts.Add((part, partWatch.Elapsed.TotalSeconds));
+        log("times: the race tracks: " + string.Join("; ", parts.Select(p => $"{p.Name} {p.Seconds:0.0} s")));
+        Took("the race tracks");
 
         // ---- 4. the game
         progress(0.9, Tx.T("Writing the game"));
@@ -539,6 +562,7 @@ internal static partial class GameInstall
             menu.Append($"car={name}|{drive}|{S(accel)} {S(top)} {S(handling)}{options}\n");
             cars++;
         }
+        Took("the race files and Story Mode's set");
         var grid = GridCars(target, log, statue);
         foreach (var line in grid) menu.Append(line).Append('\n');
         File.WriteAllText(Path.Combine(target, MenuFile), menu.ToString(), new UTF8Encoding(false));
@@ -551,6 +575,7 @@ internal static partial class GameInstall
         var problems = (result.Check?.Left ?? 0) + raceCheck.Left;
         log(problems == 0 ? "the game's check: nothing wrong left"
             : $"the game's check: WARNING: {problems} problems left (the {BuildCheck.Tag} lines above) -- the setup window says so");
+        Took("the car grid and the race files' check");
         // the menu's picture: the racing backdrop (an island road at sunset) in LBA2's own palette, in the copy's SCREEN.HQR
         MenuPicture(target);
         log("the menu's picture: SCREEN.HQR entry 4");
@@ -597,7 +622,9 @@ internal static partial class GameInstall
             using var f = File.Create(to);
             s.CopyTo(f);
         }
+        Took("the game's own files");
         var voices = InstallVoices(target, retailText, packs, log);
+        Took("the voices");
         VoicePacks.WriteGameLanguage(target, playIn, chosen, log);
         File.WriteAllText(Path.Combine(target, "portable.txt"), $"{Title} keeps its saves and settings in this folder.\n");
         // (the race track build's own keepsakes -- the files as they were before it, its .bak copies -- of no use to the game: a reinstall
@@ -609,6 +636,9 @@ internal static partial class GameInstall
         progress(0.99, Tx.T("Setting up the updates"));
         Updater.Record(target, lba1, lba2, source, log, music is not null && HasMusic(music, lba1) ? music : null,
                        music2 is not null && HasMenuMusic(music2) ? music2 : null, chosen, playIn, lba1Files, lba2Files);
+        Took("the updater");
+        // (and how long the program spent making its own code ready to run, in all: part of every figure above)
+        log("times: " + string.Join("; ", times) + $"; in all of them, {System.Runtime.JitInfo.GetCompilationTime().TotalSeconds:0.0} s getting the setup's own code ready");
         progress(1, Tx.T("Installed"));
         return problems;
     }
