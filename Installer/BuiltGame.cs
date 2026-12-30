@@ -169,17 +169,36 @@ internal static class BuiltGame
         return text.ToString();
     }
 
+    // The editor's settings as the build could read them: all but what only its windows go by -- where they stood last is written each
+    // time one is closed, and every update after the editor was used would have built all the tracks again. One not named here counts.
+    private static readonly string[] WindowsOnly =
+    {
+        nameof(LBAAssembler.EditorSettings.WindowPositions), nameof(LBAAssembler.EditorSettings.Theme), nameof(LBAAssembler.EditorSettings.HighlightSelection),
+        nameof(LBAAssembler.EditorSettings.CheckForUpdates), nameof(LBAAssembler.EditorSettings.SkippedUpdate), nameof(LBAAssembler.EditorSettings.Lba1Audio),
+        nameof(LBAAssembler.EditorSettings.Lba2Audio), nameof(LBAAssembler.EditorSettings.UndoMaxSteps), nameof(LBAAssembler.EditorSettings.UndoMaxMegabytes),
+    };
+    private static string EditorsSettings()
+    {
+        var settings = JsonSerializer.SerializeToNode(LBAAssembler.EditorSettings.Current)!.AsObject();
+        foreach (var name in WindowsOnly) settings.Remove(name);
+        return settings.ToJsonString();
+    }
+
     // What the build is: its code and what the setup carries for it. Null where that can't be told (the build then runs).
     public static string? Stamp(string target, IEnumerable<string> islands, Action<string> log)
     {
         try
         {
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            // (each part its own sum, so that the log can say which of them is another one: Another. LBRA_BUILD_STAMP names a file for
+            // every single thing counted, to compare two setups by)
+            var told = Environment.GetEnvironmentVariable("LBRA_BUILD_STAMP") is { Length: > 0 } ? new List<string>() : null;
+            static string Part(string name, byte[] sum) => $"{name} {Convert.ToHexString(sum)[..32]}";
             // (every namespace of the program's but the setup's own: the setup's code is the windows, the copying, the updates -- what it
             // asks of the build is counted below)
-            hash.AppendData(BuildMemo.Code.Everything(space => !space.StartsWith("LBRAInstaller", StringComparison.Ordinal) && !space.StartsWith("XamlGeneratedNamespace", StringComparison.Ordinal)));
+            var code = BuildMemo.Code.Everything(space => !space.StartsWith("LBRAInstaller", StringComparison.Ordinal) && !space.StartsWith("XamlGeneratedNamespace", StringComparison.Ordinal), told);
             // (what the setup carries: every file built into it and into the films' library but the game's own -- the engine, the pictures,
             // the ghosts, the arcade games, the voices' list, the setup's words: the install puts those in whether the build runs or not)
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var assembly in new[] { typeof(BuiltGame).Assembly, typeof(LBRAFilms.FilmLibrary).Assembly })
                 foreach (var name in assembly.GetManifestResourceNames().OrderBy(n => n, StringComparer.Ordinal))
                 {
@@ -188,12 +207,18 @@ internal static class BuiltGame
                     using var stream = assembly.GetManifestResourceStream(name);
                     if (stream is null) continue;
                     hash.AppendData(Encoding.UTF8.GetBytes(name + "\n"));
-                    hash.AppendData(SHA256.HashData(stream));
+                    var sum = SHA256.HashData(stream);
+                    hash.AppendData(sum);
+                    told?.Add($"carried {name} = {Convert.ToHexString(sum)}");
                 }
+            var carried = hash.GetHashAndReset();
             // (the editor's settings, on a PC that has LBA Assembler too: the build reads the racing suit's name from them)
-            hash.AppendData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(LBAAssembler.EditorSettings.Current)));
-            hash.AppendData(Encoding.UTF8.GetBytes($"private cars {RaceTrackService.PrivateCars}\n" + Asked(target, islands)));
-            return Convert.ToHexString(hash.GetHashAndReset());
+            var settings = EditorsSettings();
+            var asked = $"private cars {RaceTrackService.PrivateCars}\n" + Asked(target, islands);
+            told?.Add(settings); told?.Add(asked);
+            if (told is not null) File.WriteAllLines(Environment.GetEnvironmentVariable("LBRA_BUILD_STAMP")!, told);
+            return string.Join(", ", Part("the build's code", code), Part("what the setup carries", carried),
+                Part("LBA Assembler's settings", SHA256.HashData(Encoding.UTF8.GetBytes(settings))), Part("the tracks or the music", SHA256.HashData(Encoding.UTF8.GetBytes(asked))));
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or NotSupportedException or JsonException)
         {
@@ -213,6 +238,13 @@ internal static class BuiltGame
         return given;
     }
 
+    // Which parts of two stamps aren't the same
+    private static string Another(string before, string now)
+    {
+        var had = before.Split(", ").ToHashSet(StringComparer.Ordinal);
+        return string.Join(", ", now.Split(", ").Where(p => !had.Contains(p)).Select(p => p[..p.LastIndexOf(' ')]));
+    }
+
     // The build left out: true when the record is of this very build and every file it made is there, whole -- those moved aside put
     // back. False, and the build is to run.
     // `asItWas`: in an update, the folder the game as it was is kept in (Updater.KeepGame): the built files are there, and are copied
@@ -223,7 +255,7 @@ internal static class BuiltGame
         if (record is null) { log("the race tracks: no record of an earlier build here: they are built"); return false; }
         if (stamp is null) return false;
         if (record.NotAgain is { } why) { log($"the race tracks: the earlier build can't be used again ({why}): they are built"); return false; }
-        if (record.Stamp != stamp) { log("the race tracks: this setup builds them another way than the one before, or other tracks: they are built"); return false; }
+        if (record.Stamp != stamp) { log($"the race tracks: not as they were for the build before: {Another(record.Stamp, stamp)}: they are built"); return false; }
         var given = Given(start, now, record.Files.Select(f => f.Path).Concat(record.Gone).Concat(record.Later));
         var other = given.Where(g => !record.Given.TryGetValue(g.Key, out var was) || was != g.Value).Select(g => g.Key)
             .Concat(record.Given.Keys.Where(k => !given.ContainsKey(k))).OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();

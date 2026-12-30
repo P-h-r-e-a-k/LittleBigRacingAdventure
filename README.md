@@ -82,7 +82,8 @@ The game updates from the newest release on GitHub, <https://github.com/P-h-r-e-
   Assembler's `Terrain\BuildMemo.cs`). Both can be deleted at any time; a damaged or stale file in either is noticed and that part
   built afresh. `setup.log` says what was kept and how long each part took ("the race tracks: ...", "build cache: ...", "times: ...").
   For tests: `LBRA_BUILD_SKIP=0` builds whatever was built before, `LBRA_BUILD_CACHE=0` neither keeps nor uses the cache, and
-  `LBA_BUILD_CACHE_CHECK=1` works every kept piece out again and stops on a difference.
+  `LBA_BUILD_CACHE_CHECK=1` works every kept piece out again and stops on a difference. `LBRA_BUILD_STAMP=<file>` writes down
+  every single thing counted when two builds are told apart: one from each setup, compared, says why an update built again.
 - Every step goes to `Update\update.log`.
 - For tests only: `LBRA_UPDATE_URL` (or `--update-url`) points the check at a server on `http://localhost` / `127.0.0.1` (nothing else
   is taken), `LBRA_UPDATE_NO_RELAUNCH=1` leaves the game closed after an update, `LBRA_DESKTOP_DIR` stands in for the desktop. A
