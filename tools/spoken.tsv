@@ -232,3 +232,16 @@ Spanish	Una puerta estrecha. «SOLO PERSONAL AUTORIZADO. AL PALACIO DEL EMPERADO
 Spanish	El panel del ascensor: ARRIBA y ABAJO.	El panel del ascensor: Arriba y abajo.
 Spanish	Hay una nota pegada sobre el botón ABAJO: «PRIMERO CARRERA. -- M.»	Hay una nota pegada sobre el botón Abajo: «Primero carrera. Firmado: M.»
 Spanish	AGUAS TERMALES. Tres pozas: tibia, caliente y ni se te ocurra. Toallas dentro. Las quejas serán evaporadas. - La Dirección	Aguas termales. Tres pozas: tibia, caliente y ni se te ocurra. Toallas dentro. Las quejas serán evaporadas. Firmado: La Dirección
+# (HAL's two shouts: the letters read as a word, and "HAL!!" alone too short for the voice)
+English	HAL!!	Hal! Hal!
+French	HAL !!	Hal ! Hal !
+German	HAL!!	Hal! Hal!
+Spanish	¡¡HAL!!	¡Hal! ¡Hal!
+Italian	HAL!!	Hal! Hal!
+Portuguese	HAL!!	Hal! Hal!
+English	ZX81!!	Zed ex eighty-one!
+French	ZX81 !!	Zed X quatre-vingt-un !
+German	ZX81!!	Zett iks einundachtzig!
+Spanish	¡¡ZX81!!	¡Zeta equis ochenta y uno!
+Italian	ZX81!!	Zeta ics ottantuno!
+Portuguese	ZX81!!	Zê xis oitenta e um!
