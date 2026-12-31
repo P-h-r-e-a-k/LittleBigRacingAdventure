@@ -33,6 +33,7 @@ import re
 import shutil
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -65,7 +66,18 @@ def key(said):
 def digest(wav):
     """the recording's own name in the cache: the SHA-1 of its bytes (so a renamed recording keeps its clip, and a name never brings back
     another recording's)"""
-    return hashlib.sha1(wav.read_bytes()).hexdigest()[:20]
+    if wav not in _digests:
+        _digests[wav] = hashlib.sha1(wav.read_bytes()).hexdigest()[:20]
+    return _digests[wav]
+
+
+_digests = {}
+
+
+def read_ahead(wavs):
+    """the recordings' digests, several read at once: the whole packing takes 9 minutes so, 20 with one after the other"""
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(digest, wavs))
 
 
 def vox_code(text_file):
@@ -150,6 +162,7 @@ def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     stamp.write_text(SETTINGS, encoding="utf-8")
 
+    read_ahead(set(made.values()) | set(RETAIL.glob("*/*/*.wav")))
     packed, silent, encoded, cached = {}, [], 0, {}
     for lang, prefix in LANGS.items():
         for txt in sorted((fresh / lang).glob("*/*.txt")):
